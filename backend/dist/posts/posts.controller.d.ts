@@ -5,6 +5,8 @@ export declare class PostsController {
     constructor(postsService: PostsService);
     private toServiceActor;
     private parseCategoryIds;
+    private parseLimit;
+    private parsePage;
     getRecommended(categoryIdsRaw?: string, limitRaw?: string, q?: string, lang?: string, strictLang?: string, actor?: AuthenticatedActor | null): Promise<{
         success: boolean;
         categoryIds: number[];
@@ -37,10 +39,16 @@ export declare class PostsController {
                 comments_count: number;
                 user_reaction: string;
             };
+        } & {
+            thumbnail_url: string;
+            excerpt: string;
+            content: string;
         })[];
     }>;
-    findPublished(q?: string, feed?: 'for_you' | 'following' | 'latest', seen?: string, lang?: string, strictLang?: string, categoryIdsRaw?: string, actor?: AuthenticatedActor | null): Promise<{
+    findPublished(q?: string, feed?: 'for_you' | 'following' | 'latest', seen?: string, lang?: string, strictLang?: string, categoryIdsRaw?: string, limitRaw?: string, pageRaw?: string, actor?: AuthenticatedActor | null): Promise<{
         success: boolean;
+        page: number;
+        limit: number;
         data: (import("../entities/post.entity").Post & {
             author: {
                 id: string;
@@ -64,10 +72,16 @@ export declare class PostsController {
                 comments_count: number;
                 user_reaction: string;
             };
+        } & {
+            thumbnail_url: string;
+            excerpt: string;
+            content: string;
         })[];
     } | {
         success: boolean;
         mode: "for_you" | "following" | "latest";
+        page: number;
+        limit: number;
         lang: string;
         strict_lang: boolean;
         personalized: boolean;

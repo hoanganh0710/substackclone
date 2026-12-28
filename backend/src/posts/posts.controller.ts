@@ -37,6 +37,18 @@ export class PostsController {
       .filter((n) => Number.isFinite(n) && n > 0);
   }
 
+  private parseLimit(raw?: string, fallback = 20, max = 50): number {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return fallback;
+    return Math.min(Math.max(Math.floor(n), 1), max);
+  }
+
+  private parsePage(raw?: string): number {
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n <= 0) return 1;
+    return Math.floor(n);
+  }
+
   @Get('recommended')
   @UseGuards(OptionalJwtAuthGuard)
   getRecommended(
@@ -48,7 +60,7 @@ export class PostsController {
     @CurrentUser() actor?: AuthenticatedActor | null,
   ) {
     const categoryIds = this.parseCategoryIds(categoryIdsRaw);
-    const limit = Math.min(Math.max(Number(limitRaw) || 12, 1), 30);
+    const limit = this.parseLimit(limitRaw, 12, 30);
     const isStrictLang =
       strictLang === '1' || String(strictLang || '').toLowerCase() === 'true';
 
@@ -71,7 +83,7 @@ export class PostsController {
     @CurrentUser() actor?: AuthenticatedActor | null,
   ) {
     const categoryIds = this.parseCategoryIds(categoryIdsRaw);
-    const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
+    const limit = this.parseLimit(limitRaw, 20, 50);
 
     return this.postsService.getTrendingPosts({
       lang,
@@ -91,6 +103,8 @@ export class PostsController {
     @Query('lang') lang?: string,
     @Query('strict_lang') strictLang?: string,
     @Query('categoryIds') categoryIdsRaw?: string,
+    @Query('limit') limitRaw?: string,
+    @Query('page') pageRaw?: string,
     @CurrentUser() actor?: AuthenticatedActor | null,
   ) {
     const userId = actor?.id ?? null;
@@ -101,6 +115,8 @@ export class PostsController {
     const categoryIds = this.parseCategoryIds(categoryIdsRaw);
     const isStrictLang =
       strictLang === '1' || String(strictLang || '').toLowerCase() === 'true';
+    const limit = this.parseLimit(limitRaw, 20, 50);
+    const page = this.parsePage(pageRaw);
 
     if (feed || userId || categoryIds.length > 0) {
       return this.postsService.findFeed(
@@ -111,9 +127,11 @@ export class PostsController {
         lang,
         isStrictLang,
         categoryIds,
+        limit,
+        page,
       );
     }
-    return this.postsService.findPublished(q, lang, isStrictLang, userId);
+    return this.postsService.findPublished(q, lang, isStrictLang, userId, limit, page);
   }
 
   @Get('mine')

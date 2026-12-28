@@ -1,0 +1,29 @@
+<div class="min-h-screen bg-darkBg text-gray-200 flex flex-col relative pb-16 md:pb-0">
+  <app-header (toggleMobileSidebar)="mobileSidebarOpen.update(v => !v)" />
+
+  <div class="flex flex-1 max-w-7xl mx-auto w-full min-h-[calc(100vh-3.5rem)]">
+    @if (isAdminRoute()) {
+      <app-admin-sidebar
+        [mobileOpen]="mobileSidebarOpen()"
+        (closeMobile)="mobileSidebarOpen.set(false)"
+      />
+    } @else {
+      <app-sidebar
+        [mobileOpen]="mobileSidebarOpen()"
+        (closeMobile)="mobileSidebarOpen.set(false)"
+      />
+    }
+
+    <main class="flex-1 min-w-0 w-full">
+      <router-outlet />
+    </main>
+  </div>
+
+  @if (!isAdminRoute()) {
+    <app-bottom-nav />
+  }
+
+  <app-toast-container />
+  <app-confirm-modal />
+  <app-auth-modal />
+</div>

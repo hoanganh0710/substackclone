@@ -14,6 +14,7 @@ export declare class PostsService {
     private toSlug;
     private assertAuthorOrAdmin;
     private normalizeLang;
+    private toSummaryPost;
     private resolveLanguageIdByCode;
     private resolveViewColumn;
     incrementView(id: number): Promise<{
@@ -73,10 +74,16 @@ export declare class PostsService {
                 comments_count: number;
                 user_reaction: string;
             };
+        } & {
+            thumbnail_url: string;
+            excerpt: string;
+            content: string;
         })[];
     }>;
-    findFeed(actorUserId: number | null, mode?: 'for_you' | 'following' | 'latest', q?: string, seenIds?: string[], lang?: string, strictLang?: boolean, categoryIds?: number[]): Promise<{
+    findFeed(actorUserId: number | null, mode?: 'for_you' | 'following' | 'latest', q?: string, seenIds?: string[], lang?: string, strictLang?: boolean, categoryIds?: number[], limit?: number, page?: number): Promise<{
         success: boolean;
+        page: number;
+        limit: number;
         data: (Post & {
             author: {
                 id: string;
@@ -100,10 +107,16 @@ export declare class PostsService {
                 comments_count: number;
                 user_reaction: string;
             };
+        } & {
+            thumbnail_url: string;
+            excerpt: string;
+            content: string;
         })[];
     } | {
         success: boolean;
         mode: "for_you" | "following" | "latest";
+        page: number;
+        limit: number;
         lang: string;
         strict_lang: boolean;
         personalized: boolean;
@@ -112,8 +125,10 @@ export declare class PostsService {
     }>;
     private resolvePublicationId;
     private resolveLanguageCode;
-    findPublished(q?: string, lang?: string, strictLang?: boolean, actorUserId?: number | null): Promise<{
+    findPublished(q?: string, lang?: string, strictLang?: boolean, actorUserId?: number | null, limit?: number, page?: number): Promise<{
         success: boolean;
+        page: number;
+        limit: number;
         data: (Post & {
             author: {
                 id: string;
@@ -137,6 +152,10 @@ export declare class PostsService {
                 comments_count: number;
                 user_reaction: string;
             };
+        } & {
+            thumbnail_url: string;
+            excerpt: string;
+            content: string;
         })[];
     }>;
     findMine(userId: number, status?: string): Promise<{

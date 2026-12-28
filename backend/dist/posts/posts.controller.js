@@ -32,9 +32,21 @@ let PostsController = class PostsController {
             .map((s) => Number(s.trim()))
             .filter((n) => Number.isFinite(n) && n > 0);
     }
+    parseLimit(raw, fallback = 20, max = 50) {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0)
+            return fallback;
+        return Math.min(Math.max(Math.floor(n), 1), max);
+    }
+    parsePage(raw) {
+        const n = Number(raw);
+        if (!Number.isFinite(n) || n <= 0)
+            return 1;
+        return Math.floor(n);
+    }
     getRecommended(categoryIdsRaw, limitRaw, q, lang, strictLang, actor) {
         const categoryIds = this.parseCategoryIds(categoryIdsRaw);
-        const limit = Math.min(Math.max(Number(limitRaw) || 12, 1), 30);
+        const limit = this.parseLimit(limitRaw, 12, 30);
         const isStrictLang = strictLang === '1' || String(strictLang || '').toLowerCase() === 'true';
         return this.postsService.getRecommendedPosts({
             categoryIds,
@@ -47,7 +59,7 @@ let PostsController = class PostsController {
     }
     getTrending(lang, categoryIdsRaw, limitRaw, actor) {
         const categoryIds = this.parseCategoryIds(categoryIdsRaw);
-        const limit = Math.min(Math.max(Number(limitRaw) || 50, 1), 100);
+        const limit = this.parseLimit(limitRaw, 20, 50);
         return this.postsService.getTrendingPosts({
             lang,
             strictLang: true,
@@ -56,7 +68,7 @@ let PostsController = class PostsController {
             actorUserId: actor?.id ?? null,
         });
     }
-    findPublished(q, feed, seen, lang, strictLang, categoryIdsRaw, actor) {
+    findPublished(q, feed, seen, lang, strictLang, categoryIdsRaw, limitRaw, pageRaw, actor) {
         const userId = actor?.id ?? null;
         const seenIds = (seen || '')
             .split(',')
@@ -64,10 +76,12 @@ let PostsController = class PostsController {
             .filter(Boolean);
         const categoryIds = this.parseCategoryIds(categoryIdsRaw);
         const isStrictLang = strictLang === '1' || String(strictLang || '').toLowerCase() === 'true';
+        const limit = this.parseLimit(limitRaw, 20, 50);
+        const page = this.parsePage(pageRaw);
         if (feed || userId || categoryIds.length > 0) {
-            return this.postsService.findFeed(userId, feed || 'for_you', q, seenIds, lang, isStrictLang, categoryIds);
+            return this.postsService.findFeed(userId, feed || 'for_you', q, seenIds, lang, isStrictLang, categoryIds, limit, page);
         }
-        return this.postsService.findPublished(q, lang, isStrictLang, userId);
+        return this.postsService.findPublished(q, lang, isStrictLang, userId, limit, page);
     }
     findMine(actor, status) {
         return this.postsService.findMine(actor.id, status);
@@ -147,9 +161,11 @@ __decorate([
     __param(3, (0, common_1.Query)('lang')),
     __param(4, (0, common_1.Query)('strict_lang')),
     __param(5, (0, common_1.Query)('categoryIds')),
-    __param(6, (0, jwt_auth_guard_1.CurrentUser)()),
+    __param(6, (0, common_1.Query)('limit')),
+    __param(7, (0, common_1.Query)('page')),
+    __param(8, (0, jwt_auth_guard_1.CurrentUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, String, String, String, String, Object]),
+    __metadata("design:paramtypes", [String, String, String, String, String, String, String, String, Object]),
     __metadata("design:returntype", void 0)
 ], PostsController.prototype, "findPublished", null);
 __decorate([

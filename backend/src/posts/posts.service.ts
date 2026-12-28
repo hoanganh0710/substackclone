@@ -55,6 +55,40 @@ export class PostsService {
     return /^[a-z]{2}$/.test(code) ? code : null;
   }
 
+  private toSummaryPost<
+    T extends { content?: string | null; thumbnail_url?: string | null },
+  >(post: T, maxContentChars = 1500) {
+    const rawContent = String(post.content || '');
+    const plain = rawContent
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const excerpt = plain.length > 240 ? `${plain.slice(0, 240)}…` : plain;
+
+    // Loại bỏ base64 nhúng khổng lồ để tránh vượt giới hạn 1MB khi SSR/prerender
+    const sanitizedContent = rawContent.replace(
+      /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g,
+      '',
+    );
+    const trimmedContent =
+      sanitizedContent.length > maxContentChars
+        ? `${sanitizedContent.slice(0, maxContentChars)}…`
+        : sanitizedContent;
+
+    const thumb =
+      typeof post.thumbnail_url === 'string' &&
+      post.thumbnail_url.startsWith('data:image/')
+        ? null
+        : post.thumbnail_url;
+
+    return {
+      ...post,
+      thumbnail_url: thumb,
+      excerpt,
+      content: trimmedContent,
+    };
+  }
+
   private async resolveLanguageIdByCode(code: string): Promise<number | null> {
     const rows: Array<{ id?: number | string }> = await this.dataSource
       .query('SELECT id FROM languages WHERE LOWER(code) = ? LIMIT 1', [code])
@@ -443,6 +477,8 @@ export class PostsService {
       options.lang,
       Boolean(options.strictLang),
       cleanIds,
+      limit,
+      1,
     );
 
     const list = Array.isArray(feedRes.data) ? feedRes.data.slice(0, limit) : [];
@@ -463,7 +499,7 @@ export class PostsService {
     const strictLang = options.strictLang !== false;
     const langCode = strictLang ? this.normalizeLang(options.lang) : null;
     const langId = langCode ? await this.resolveLanguageIdByCode(langCode) : null;
-    const limit = Math.min(Math.max(Number(options.limit) || 50, 1), 100);
+    const limit = Math.min(Math.max(Number(options.limit) || 20, 1), 50);
     const cleanCatIds = Array.from(
       new Set(
         (options.categoryIds || [])
@@ -478,7 +514,7 @@ export class PostsService {
       .orderBy('p.views_count', 'DESC')
       .addOrderBy('p.published_at', 'DESC')
       .addOrderBy('p.id', 'DESC')
-      .limit(limit);
+      .take(limit);
 
     if (langCode) {
       if (langId != null) {
@@ -501,12 +537,13 @@ export class PostsService {
     const withAuthors = await this.attachAuthors(items);
     const withTags = await this.attachTags(withAuthors);
     const enriched = await this.attachStats(withTags, options.actorUserId ?? null);
+    const compacted = enriched.map((p) => this.toSummaryPost(p));
 
     return {
       success: true,
       lang: langCode,
       strict_lang: Boolean(langCode),
-      data: enriched,
+      data: compacted,
     };
   }
 
@@ -518,7 +555,11 @@ export class PostsService {
     lang?: string,
     strictLang = false,
     categoryIds: number[] = [],
+    limit = 20,
+    page = 1,
   ) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+    const safePage = Math.max(Number(page) || 1, 1);
     const seenSet = new Set(seenIds.map(String));
     const preferredSet = new Set(
       categoryIds
@@ -544,6 +585,7 @@ export class PostsService {
       }
     }
 
+    const candidateLimit = Math.min(safeLimit * 4, 120);
     const rows: Array<any> = await this.dataSource
       .query(
         `SELECT p.*,
@@ -563,13 +605,15 @@ export class PostsService {
          ) c ON c.post_id = p.id
          LEFT JOIN follows f
            ON f.following_id = p.author_id AND f.follower_id = ?
-         WHERE ${whereParts.join(' AND ')}`,
-        params,
+         WHERE ${whereParts.join(' AND ')}
+         ORDER BY p.published_at DESC, p.id DESC
+         LIMIT ?`,
+        [...params, candidateLimit],
       )
       .catch(() => []);
 
     if (!rows.length && !langCode) {
-      return this.findPublished(q, lang, strictLang, actorUserId);
+      return this.findPublished(q, lang, strictLang, actorUserId, safeLimit, safePage);
     }
 
     let filtered = rows;
@@ -615,18 +659,23 @@ export class PostsService {
       .sort((a, b) => b._score - a._score);
 
     const diversified = mode === 'latest' ? scored : this.diversifyByAuthor(scored);
-    const withAuthors = await this.attachAuthors(diversified);
+    const offset = (safePage - 1) * safeLimit;
+    const paged = diversified.slice(offset, offset + safeLimit);
+    const withAuthors = await this.attachAuthors(paged);
     const withTags = await this.attachTags(withAuthors);
     const enriched = await this.attachUserReactionsAndStatsShape(withTags, actorUserId);
+    const compacted = enriched.map((p) => this.toSummaryPost(p));
 
     return {
       success: true,
       mode,
+      page: safePage,
+      limit: safeLimit,
       lang: langCode,
       strict_lang: Boolean(langCode),
       personalized: Boolean(actorUserId || preferredSet.size > 0),
       preferred_category_ids: Array.from(preferredSet),
-      data: enriched,
+      data: compacted,
     };
   }
 
@@ -683,12 +732,19 @@ export class PostsService {
     lang?: string,
     strictLang = false,
     actorUserId?: number | null,
+    limit = 20,
+    page = 1,
   ) {
+    const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+    const safePage = Math.max(Number(page) || 1, 1);
+
     const qb = this.postRepo
       .createQueryBuilder('p')
       .where('p.status = :status', { status: 'published' })
       .orderBy('p.published_at', 'DESC')
-      .addOrderBy('p.id', 'DESC');
+      .addOrderBy('p.id', 'DESC')
+      .take(safeLimit)
+      .skip((safePage - 1) * safeLimit);
 
     const langCode = strictLang ? this.normalizeLang(lang) : null;
     if (langCode) {
@@ -712,7 +768,8 @@ export class PostsService {
     const withAuthors = await this.attachAuthors(items);
     const withTags = await this.attachTags(withAuthors);
     const enriched = await this.attachStats(withTags, actorUserId);
-    return { success: true, data: enriched };
+    const compacted = enriched.map((p) => this.toSummaryPost(p));
+    return { success: true, page: safePage, limit: safeLimit, data: compacted };
   }
 
   async findMine(userId: number, status?: string) {

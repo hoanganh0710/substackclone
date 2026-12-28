@@ -52,6 +52,28 @@ let PostsService = class PostsService {
             .slice(0, 2);
         return /^[a-z]{2}$/.test(code) ? code : null;
     }
+    toSummaryPost(post, maxContentChars = 1500) {
+        const rawContent = String(post.content || '');
+        const plain = rawContent
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        const excerpt = plain.length > 240 ? `${plain.slice(0, 240)}…` : plain;
+        const sanitizedContent = rawContent.replace(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g, '');
+        const trimmedContent = sanitizedContent.length > maxContentChars
+            ? `${sanitizedContent.slice(0, maxContentChars)}…`
+            : sanitizedContent;
+        const thumb = typeof post.thumbnail_url === 'string' &&
+            post.thumbnail_url.startsWith('data:image/')
+            ? null
+            : post.thumbnail_url;
+        return {
+            ...post,
+            thumbnail_url: thumb,
+            excerpt,
+            content: trimmedContent,
+        };
+    }
     async resolveLanguageIdByCode(code) {
         const rows = await this.dataSource
             .query('SELECT id FROM languages WHERE LOWER(code) = ? LIMIT 1', [code])
@@ -299,7 +321,7 @@ let PostsService = class PostsService {
             .map((n) => Number(n))
             .filter((n) => Number.isFinite(n) && n > 0)));
         const limit = Math.min(Math.max(Number(options.limit) || 12, 1), 30);
-        const feedRes = await this.findFeed(options.actorUserId ?? null, 'for_you', options.q, [], options.lang, Boolean(options.strictLang), cleanIds);
+        const feedRes = await this.findFeed(options.actorUserId ?? null, 'for_you', options.q, [], options.lang, Boolean(options.strictLang), cleanIds, limit, 1);
         const list = Array.isArray(feedRes.data) ? feedRes.data.slice(0, limit) : [];
         return {
             success: true,
@@ -311,7 +333,7 @@ let PostsService = class PostsService {
         const strictLang = options.strictLang !== false;
         const langCode = strictLang ? this.normalizeLang(options.lang) : null;
         const langId = langCode ? await this.resolveLanguageIdByCode(langCode) : null;
-        const limit = Math.min(Math.max(Number(options.limit) || 50, 1), 100);
+        const limit = Math.min(Math.max(Number(options.limit) || 20, 1), 50);
         const cleanCatIds = Array.from(new Set((options.categoryIds || [])
             .map((n) => Number(n))
             .filter((n) => Number.isFinite(n) && n > 0)));
@@ -321,7 +343,7 @@ let PostsService = class PostsService {
             .orderBy('p.views_count', 'DESC')
             .addOrderBy('p.published_at', 'DESC')
             .addOrderBy('p.id', 'DESC')
-            .limit(limit);
+            .take(limit);
         if (langCode) {
             if (langId != null) {
                 qb.andWhere("(LOWER(COALESCE(p.original_language, '')) = :langCode OR p.language_id = :langId)", { langCode, langId });
@@ -339,14 +361,17 @@ let PostsService = class PostsService {
         const withAuthors = await this.attachAuthors(items);
         const withTags = await this.attachTags(withAuthors);
         const enriched = await this.attachStats(withTags, options.actorUserId ?? null);
+        const compacted = enriched.map((p) => this.toSummaryPost(p));
         return {
             success: true,
             lang: langCode,
             strict_lang: Boolean(langCode),
-            data: enriched,
+            data: compacted,
         };
     }
-    async findFeed(actorUserId, mode = 'for_you', q, seenIds = [], lang, strictLang = false, categoryIds = []) {
+    async findFeed(actorUserId, mode = 'for_you', q, seenIds = [], lang, strictLang = false, categoryIds = [], limit = 20, page = 1) {
+        const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+        const safePage = Math.max(Number(page) || 1, 1);
         const seenSet = new Set(seenIds.map(String));
         const preferredSet = new Set(categoryIds
             .map((n) => Number(n))
@@ -366,6 +391,7 @@ let PostsService = class PostsService {
                 params.push(langCode);
             }
         }
+        const candidateLimit = Math.min(safeLimit * 4, 120);
         const rows = await this.dataSource
             .query(`SELECT p.*,
           COALESCE(r.rx_count, 0) AS reactions_count,
@@ -384,10 +410,12 @@ let PostsService = class PostsService {
          ) c ON c.post_id = p.id
          LEFT JOIN follows f
            ON f.following_id = p.author_id AND f.follower_id = ?
-         WHERE ${whereParts.join(' AND ')}`, params)
+         WHERE ${whereParts.join(' AND ')}
+         ORDER BY p.published_at DESC, p.id DESC
+         LIMIT ?`, [...params, candidateLimit])
             .catch(() => []);
         if (!rows.length && !langCode) {
-            return this.findPublished(q, lang, strictLang, actorUserId);
+            return this.findPublished(q, lang, strictLang, actorUserId, safeLimit, safePage);
         }
         let filtered = rows;
         if (q && q.trim()) {
@@ -418,17 +446,22 @@ let PostsService = class PostsService {
         })
             .sort((a, b) => b._score - a._score);
         const diversified = mode === 'latest' ? scored : this.diversifyByAuthor(scored);
-        const withAuthors = await this.attachAuthors(diversified);
+        const offset = (safePage - 1) * safeLimit;
+        const paged = diversified.slice(offset, offset + safeLimit);
+        const withAuthors = await this.attachAuthors(paged);
         const withTags = await this.attachTags(withAuthors);
         const enriched = await this.attachUserReactionsAndStatsShape(withTags, actorUserId);
+        const compacted = enriched.map((p) => this.toSummaryPost(p));
         return {
             success: true,
             mode,
+            page: safePage,
+            limit: safeLimit,
             lang: langCode,
             strict_lang: Boolean(langCode),
             personalized: Boolean(actorUserId || preferredSet.size > 0),
             preferred_category_ids: Array.from(preferredSet),
-            data: enriched,
+            data: compacted,
         };
     }
     async resolvePublicationId(authorId, requestedPublicationId, allowNull = false) {
@@ -465,12 +498,16 @@ let PostsService = class PostsService {
             return String(code).toLowerCase();
         return languageId === 2 ? 'en' : 'vi';
     }
-    async findPublished(q, lang, strictLang = false, actorUserId) {
+    async findPublished(q, lang, strictLang = false, actorUserId, limit = 20, page = 1) {
+        const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50);
+        const safePage = Math.max(Number(page) || 1, 1);
         const qb = this.postRepo
             .createQueryBuilder('p')
             .where('p.status = :status', { status: 'published' })
             .orderBy('p.published_at', 'DESC')
-            .addOrderBy('p.id', 'DESC');
+            .addOrderBy('p.id', 'DESC')
+            .take(safeLimit)
+            .skip((safePage - 1) * safeLimit);
         const langCode = strictLang ? this.normalizeLang(lang) : null;
         if (langCode) {
             const langId = await this.resolveLanguageIdByCode(langCode);
@@ -489,7 +526,8 @@ let PostsService = class PostsService {
         const withAuthors = await this.attachAuthors(items);
         const withTags = await this.attachTags(withAuthors);
         const enriched = await this.attachStats(withTags, actorUserId);
-        return { success: true, data: enriched };
+        const compacted = enriched.map((p) => this.toSummaryPost(p));
+        return { success: true, page: safePage, limit: safeLimit, data: compacted };
     }
     async findMine(userId, status) {
         if (!userId || !Number.isFinite(userId)) {

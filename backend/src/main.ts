@@ -13,13 +13,24 @@ async function bootstrap() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-  const allowedOrigins = (
-    process.env.CORS_ORIGINS ||
-    'https://mikhangduong.id.vn,http://localhost:5500,http://127.0.0.1:5500,http://localhost:3000'
-  )
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const defaultOrigins = [
+    'https://mikhangduong.id.vn',
+    'http://localhost:4200',
+    'http://127.0.0.1:4200',
+    'http://localhost:5500',
+    'http://127.0.0.1:5500',
+    'http://localhost:3000',
+  ];
+
+  const allowedOrigins = Array.from(
+    new Set([
+      ...defaultOrigins,
+      ...(process.env.CORS_ORIGINS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ]),
+  );
 
   app.enableCors({
     origin(origin, cb) {

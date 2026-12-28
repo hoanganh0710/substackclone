@@ -197,7 +197,7 @@
     <script src="../assets/js/views-helper.js"></script>
     <script src="../assets/js/layout.js"></script>
     <script src="../assets/js/interactions-api.js"></script>
-    <script src="../assets/js/follows-api.js?v=2"></script>
+    <script src="../assets/js/follows-api.js?v=7"></script>
 
     <script>
         const NOTES_STORAGE_KEY = 'substack_demo_notes_v1';
@@ -1204,45 +1204,9 @@
                             followStatusMap.set(key, isFollowing);
                             applyFollowButtonsUI(key, isFollowing);
                         }
-                        return;
                     } catch (_) {}
                 }
-
-                await Promise.all(keys.map(key => syncFollowButton(key)));
             }, 30);
-        }
-
-        async function syncFollowButton(authorId) {
-            if (!authorId || !window.FollowsApi) return;
-            const key = String(authorId);
-
-            if (followStatusMap.has(key)) {
-                applyFollowButtonsUI(key, followStatusMap.get(key));
-                return;
-            }
-
-            if (followInFlightMap.has(key)) {
-                const isFollowing = await followInFlightMap.get(key);
-                applyFollowButtonsUI(key, isFollowing);
-                return;
-            }
-
-            const promise = (async () => {
-                try {
-                    const stats = await window.FollowsApi.getStats(key);
-                    const isFollowing = !!stats?.is_following;
-                    followStatusMap.set(key, isFollowing);
-                    return isFollowing;
-                } catch (_) {
-                    return false;
-                } finally {
-                    followInFlightMap.delete(key);
-                }
-            })();
-
-            followInFlightMap.set(key, promise);
-            const isFollowing = await promise;
-            applyFollowButtonsUI(key, isFollowing);
         }
 
         function applyFollowButtonsUI(authorId, isFollowing) {
@@ -1457,19 +1421,48 @@
 
                 const row = btn?.closest('[data-suggested-row]');
                 const article = btn?.closest('article');
-                const domName =
-                    row?.querySelector('p.font-bold')?.textContent?.trim() ||
-                    article?.querySelector('a[href*="profile.html?handle="]')?.textContent?.trim() ||
-                    '';
                 const postAuthor = allFeedPosts.find((p) => String(p.author_id) === key)?.author;
                 const cachedAuthor = suggestedAuthorsCache.find((u) => String(u.id) === key);
-                const authorName = domName || postAuthor?.display_name || cachedAuthor?.display_name || postAuthor?.handle || cachedAuthor?.handle || '';
+                const domName =
+                    row?.querySelector('p.font-bold')?.textContent?.trim() ||
+                    article?.querySelector('a[href*="profile.html?handle="]:not(:has(img))')?.textContent?.trim() ||
+                    '';
+                const authorName =
+                    postAuthor?.display_name ||
+                    cachedAuthor?.display_name ||
+                    domName ||
+                    postAuthor?.handle ||
+                    cachedAuthor?.handle ||
+                    '';
+
+                const prevFollowing = Boolean(followStatusMap.get(key));
+                const nextFollowing = !prevFollowing;
+                followStatusMap.set(key, nextFollowing);
+                applyFollowButtonsUI(key, nextFollowing);
+
+                const lang = getCurrentLangCode();
+                const getFollowMsg = (isFollowing) => {
+                    if (lang === 'en') {
+                        return isFollowing
+                            ? (authorName ? `Followed ${authorName}.` : 'Followed author.')
+                            : (authorName ? `Unfollowed ${authorName}.` : 'Unfollowed author.');
+                    }
+                    return isFollowing
+                        ? (authorName ? `Đã theo dõi ${authorName}.` : tr('profile.follow_success', {}, 'Đã theo dõi tác giả!'))
+                        : (authorName ? `Đã bỏ theo dõi ${authorName}.` : tr('profile.unfollow_success', {}, 'Đã bỏ theo dõi tác giả.'));
+                };
+
+                Layout.showToast(getFollowMsg(nextFollowing), nextFollowing ? 'success' : 'info');
 
                 try {
                     const res = await window.FollowsApi.toggle(key);
-                    const isFollowing = Boolean(res?.following ?? res?.is_following ?? res?.data?.is_following);
-                    followStatusMap.set(key, isFollowing);
-                    applyFollowButtonsUI(key, isFollowing);
+                    const serverFollowing = Boolean(res?.following ?? res?.is_following ?? res?.data?.is_following);
+                    followStatusMap.set(key, serverFollowing);
+                    applyFollowButtonsUI(key, serverFollowing);
+
+                    if (serverFollowing !== nextFollowing) {
+                        Layout.showToast(getFollowMsg(serverFollowing), serverFollowing ? 'success' : 'info');
+                    }
 
                     try {
                         Object.keys(sessionStorage)
@@ -1477,18 +1470,12 @@
                             .forEach((k) => sessionStorage.removeItem(k));
                     } catch (_) {}
 
-                    const msg = isFollowing
-                        ? (authorName ? `Đã theo dõi ${authorName}.` : tr('profile.follow_success', {}, 'Đã theo dõi tác giả!'))
-                        : (authorName ? `Đã bỏ theo dõi ${authorName}.` : tr('profile.unfollow_success', {}, 'Đã hủy theo dõi tác giả.'));
-
-                    Layout.showToast(msg, 'success');
-
-                    if (currentFeedMode === 'following' && !isFollowing) {
+                    if (currentFeedMode === 'following' && !serverFollowing) {
                         fetchHomeFeed(true);
                         return;
                     }
 
-                    if (isFollowing && row) {
+                    if (serverFollowing && row) {
                         setTimeout(() => {
                             row.remove();
                             renderRecommendedAuthors();
@@ -1496,9 +1483,11 @@
                             if (modal && !modal.classList.contains('hidden')) {
                                 renderSuggestedModalRows(true);
                             }
-                        }, 650);
+                        }, 400);
                     }
                 } catch (err) {
+                    followStatusMap.set(key, prevFollowing);
+                    applyFollowButtonsUI(key, prevFollowing);
                     Layout.showToast(err?.message || tr('profile.follow_error', {}, 'Không thể cập nhật theo dõi.'), 'error');
                 } finally {
                     if (btn) {

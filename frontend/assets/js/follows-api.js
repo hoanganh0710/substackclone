@@ -13,7 +13,9 @@
 
     function getAuthHeaders(extra = {}) {
         const headers = { ...extra };
-        const token = window.AuthSession?.getToken?.();
+        const token =
+            window.AuthSession?.getToken?.() ||
+            (localStorage.getItem('auth_token') || '').trim();
         if (token && !headers.Authorization) {
             headers.Authorization = `Bearer ${token}`;
         }
@@ -21,8 +23,11 @@
     }
 
     async function requestFollow(path, options = {}) {
-        const url = `${API_ORIGIN}${path}`;
+        const normalized = path.startsWith('/') ? path : `/${path}`;
+        const apiPath = normalized.startsWith('/api/') ? normalized : `/api${normalized}`;
+        const url = `${API_ORIGIN}${apiPath}`;
         const init = {
+            cache: 'no-store',
             credentials: 'include',
             ...options,
             headers: getAuthHeaders(options.headers || {})
@@ -34,6 +39,16 @@
         return fetch(url, init);
     }
 
+    function normalizeStats(raw) {
+        const src = raw?.data && typeof raw.data === 'object' ? raw.data : (raw || {});
+        return {
+            ...src,
+            followers_count: Number(src.followers_count ?? src.followersCount ?? 0),
+            following_count: Number(src.following_count ?? src.followingCount ?? 0),
+            is_following: Boolean(src.is_following ?? src.isFollowing ?? false)
+        };
+    }
+
     async function getStats(authorId) {
         const res = await requestFollow(`/follows/${encodeURIComponent(authorId)}/stats`, {
             method: 'GET'
@@ -42,7 +57,7 @@
         if (!res.ok || data?.success === false) {
             throw new Error(data.message || `HTTP ${res.status}`);
         }
-        return data?.data || data;
+        return normalizeStats(data);
     }
 
     async function getBatchStats(authorIds = []) {
@@ -53,17 +68,43 @@
         const res = await requestFollow(`/follows/stats?ids=${encodeURIComponent(ids.join(','))}`, {
             method: 'GET'
         });
+        if (res.status === 404) {
+            return map;
+        }
         const data = await res.json().catch(() => ({}));
         if (!res.ok || data?.success === false) {
-            throw new Error(data.message || `HTTP ${res.status}`);
+            return map;
         }
 
         const rows = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []);
         for (const row of rows) {
-            if (row?.user_id != null) map.set(String(row.user_id), row);
-            else if (row?.id != null) map.set(String(row.id), row);
+            const normalized = normalizeStats(row);
+            if (row?.user_id != null) map.set(String(row.user_id), normalized);
+            else if (row?.id != null) map.set(String(row.id), normalized);
         }
         return map;
+    }
+
+    async function getFollowers(userId) {
+        const res = await requestFollow(`/follows/${encodeURIComponent(userId)}/followers`, {
+            method: 'GET'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.success === false) {
+            throw new Error(data.message || `HTTP ${res.status}`);
+        }
+        return data;
+    }
+
+    async function getFollowing(userId) {
+        const res = await requestFollow(`/follows/${encodeURIComponent(userId)}/following`, {
+            method: 'GET'
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data?.success === false) {
+            throw new Error(data.message || `HTTP ${res.status}`);
+        }
+        return data;
     }
 
     async function toggle(authorId) {
@@ -72,7 +113,9 @@
             return inFlightToggles.get(key);
         }
 
-        const token = window.AuthSession?.getToken?.();
+        const token =
+            window.AuthSession?.getToken?.() ||
+            (localStorage.getItem('auth_token') || '').trim();
         if (!token) {
             window.Layout?.openAuthModal?.();
             throw new Error('Vui lòng đăng nhập để theo dõi người dùng.');
@@ -94,10 +137,10 @@
                     throw new Error(payload.message || `HTTP ${res.status}`);
                 }
 
-                const stats = payload?.data && typeof payload.data === 'object' ? payload.data : {};
+                const stats = normalizeStats(payload);
                 const following = Boolean(
                     payload?.following ??
-                    stats?.is_following ??
+                    stats.is_following ??
                     false
                 );
 
@@ -117,5 +160,11 @@
         return promise;
     }
 
-    window.FollowsApi = { getStats, getBatchStats, toggle };
+    window.FollowsApi = {
+        getStats,
+        getBatchStats,
+        getFollowers,
+        getFollowing,
+        toggle
+    };
 })();

@@ -65,7 +65,7 @@
     if (token) {
       const cleanToken = String(token).trim();
       localStorage.setItem('auth_token', cleanToken);
-      localStorage.setItem('token', cleanToken); // Đồng bộ cho các trang cũ
+      localStorage.setItem('token', cleanToken);
     }
     if (refreshToken) {
       localStorage.setItem('refresh_token', String(refreshToken).trim());

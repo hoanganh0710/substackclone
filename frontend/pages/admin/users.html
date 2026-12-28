@@ -39,13 +39,44 @@
                         <i class="fa-solid fa-users-gear text-substackOrange"></i>
                         <span data-i18n="admin.users_title">Quản lý tài khoản người dùng</span>
                     </h1>
-                    <p class="text-xs text-gray-400 mt-1" data-i18n="admin.users_subtitle">Danh sách thành viên, phân quyền vai trò và thực thi các biện pháp kỷ luật khóa tài khoản.</p>
+                    <p class="text-xs text-gray-400 mt-1" data-i18n="admin.users_subtitle">Danh sách thành viên, phân quyền vai trò, duyệt yêu cầu lên Blogger và thực thi khóa tài khoản.</p>
                 </div>
-                <button type="button" onclick="fetchUsersFromApi(false)" class="bg-cardBg hover:bg-borderDark border border-borderDark text-gray-200 text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center space-x-2 w-max">
+                <button type="button" onclick="refreshAdminUsersPage()" class="bg-cardBg hover:bg-borderDark border border-borderDark text-gray-200 text-xs font-semibold px-3.5 py-2 rounded-xl transition flex items-center space-x-2 w-max">
                     <i class="fa-solid fa-rotate-right"></i>
                     <span data-i18n="common.refresh">Làm mới</span>
                 </button>
             </div>
+
+            <!-- KHU VỰC ADMIN DUYỆT YÊU CẦU LÊN BLOGGER -->
+            <section class="bg-sidebarBg border border-borderDark rounded-2xl p-5 space-y-4 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2.5">
+                        <h2 class="text-sm font-bold text-white flex items-center space-x-2">
+                            <i class="fa-solid fa-user-check text-substackOrange"></i>
+                            <span>Yêu cầu nâng cấp lên Blogger</span>
+                        </h2>
+                        <span id="bloggerPendingBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                            0 chờ duyệt
+                        </span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <select id="bloggerRequestStatusFilter" onchange="loadBloggerRequests()" class="bg-darkBg border border-borderDark rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-substackOrange">
+                            <option value="pending">Đang chờ duyệt</option>
+                            <option value="approved">Đã duyệt</option>
+                            <option value="rejected">Đã từ chối</option>
+                            <option value="">Tất cả</option>
+                        </select>
+                        <button type="button" onclick="loadBloggerRequests()" class="text-xs px-3 py-1.5 rounded-xl bg-cardBg border border-borderDark text-gray-300 hover:text-white transition">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Tải lại
+                        </button>
+                    </div>
+                </div>
+
+                <div id="bloggerRequestsList" class="space-y-3 text-xs">
+                    <p class="text-gray-400">Đang tải danh sách yêu cầu...</p>
+                </div>
+            </section>
 
             <form id="userFilterForm" novalidate class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-sidebarBg p-4 rounded-2xl border border-borderDark text-xs">
                 <div class="relative">
@@ -167,7 +198,10 @@
                 Validators.attach('#userFilterForm', { userSearch: {}, userRole: {}, userStatus: {} }, { onSubmit: () => renderUsersTable() });
                 attachBanValidator();
 
-                await fetchUsersFromApi(true);
+                await Promise.all([
+                    fetchUsersFromApi(true),
+                    loadBloggerRequests()
+                ]);
 
                 const refreshOnLangChange = () => {
                     Layout.renderHeader('appHeader');
@@ -192,6 +226,109 @@
             if (user?.id != null) headers['x-user-id'] = String(user.id);
             if (user?.role) headers['x-user-role'] = String(user.role).toLowerCase();
             return headers;
+        }
+
+        async function refreshAdminUsersPage() {
+            await Promise.all([
+                fetchUsersFromApi(false),
+                loadBloggerRequests()
+            ]);
+        }
+
+        async function loadBloggerRequests() {
+            const box = document.getElementById('bloggerRequestsList');
+            const badgeEl = document.getElementById('bloggerPendingBadge');
+            if (!box) return;
+
+            const status = document.getElementById('bloggerRequestStatusFilter')?.value || '';
+            const qs = status ? `?status=${encodeURIComponent(status)}` : '';
+            box.innerHTML = '<p class="text-gray-400">Đang tải danh sách yêu cầu...</p>';
+
+            try {
+                const res = await fetch(`${API_BASE_URL}/blogger-requests${qs}`, {
+                    method: 'GET',
+                    headers: buildAdminHeaders(),
+                    cache: 'no-store'
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || json?.success === false) {
+                    throw new Error(json.message || `HTTP ${res.status}`);
+                }
+
+                const rows = Array.isArray(json.data) ? json.data : [];
+                if (badgeEl) {
+                    const pendingCount = status === 'pending'
+                        ? rows.length
+                        : rows.filter(r => r.status === 'pending').length;
+                    badgeEl.textContent = `${pendingCount} chờ duyệt`;
+                }
+
+                if (rows.length === 0) {
+                    box.innerHTML = '<p class="text-gray-500">Không có yêu cầu nào ở trạng thái này.</p>';
+                    return;
+                }
+
+                box.innerHTML = rows.map(r => {
+                    const isPending = r.status === 'pending';
+                    const statusBadge =
+                        r.status === 'approved'
+                            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Đã duyệt</span>'
+                            : r.status === 'rejected'
+                                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">Đã từ chối</span>'
+                                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">Chờ duyệt</span>';
+
+                    return `
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-darkBg border border-borderDark">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-bold text-white">${Layout.escapeHtml(r.display_name || r.handle)}</span>
+                                    <span class="text-gray-400">@${Layout.escapeHtml(r.handle)}</span>
+                                    ${r.email ? `<span class="text-gray-500">• ${Layout.escapeHtml(r.email)}</span>` : ''}
+                                    ${statusBadge}
+                                </div>
+                                <p class="text-gray-300">${Layout.escapeHtml(r.reason || 'Không ghi lý do.')}</p>
+                                <p class="text-[11px] text-gray-500">${Layout.formatDate ? Layout.formatDate(r.created_at) : (r.created_at || '')}</p>
+                            </div>
+                            ${isPending ? `
+                                <div class="flex items-center gap-2 flex-shrink-0">
+                                    <button type="button" onclick="reviewBloggerRequest(${Number(r.id)}, 'approved', this)" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold transition">
+                                        Duyệt
+                                    </button>
+                                    <button type="button" onclick="reviewBloggerRequest(${Number(r.id)}, 'rejected', this)" class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold transition">
+                                        Từ chối
+                                    </button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                box.innerHTML = `<p class="text-rose-400">${Layout.escapeHtml(err?.message || 'Lỗi tải danh sách yêu cầu.')}</p>`;
+            }
+        }
+
+        async function reviewBloggerRequest(id, action, btn) {
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch(`${API_BASE_URL}/blogger-requests/${encodeURIComponent(id)}/review`, {
+                    method: 'PATCH',
+                    headers: buildAdminHeaders(),
+                    body: JSON.stringify({ action })
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || json?.success === false) {
+                    throw new Error(json.message || 'Không xử lý được yêu cầu.');
+                }
+
+                Layout.showToast?.(json.message || 'Đã cập nhật yêu cầu.', 'success');
+                await Promise.all([
+                    loadBloggerRequests(),
+                    fetchUsersFromApi(false)
+                ]);
+            } catch (err) {
+                Layout.showToast?.(err?.message || 'Có lỗi xảy ra.', 'error');
+                if (btn) btn.disabled = false;
+            }
         }
 
         function normalizeUser(u) {

@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="../styles/style.css">
     <title data-i18n="profile.page_title">Hồ sơ cá nhân | Substack</title>
-    <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -28,24 +27,14 @@
 </head>
 <body class="bg-darkBg text-gray-200 min-h-screen flex flex-col relative pb-16 md:pb-0">
 
-    <!-- Top Bar -->
     <header id="appHeader"></header>
 
-    <!-- Main Container -->
     <div class="flex flex-1 max-w-7xl mx-auto w-full">
-
-        <!-- Navigation bên trái -->
         <aside id="appSidebar"></aside>
 
-        <!-- Nội dung Profile ở giữa -->
         <main class="flex-1 px-4 sm:px-8 py-6 max-w-3xl mx-auto w-full space-y-6">
+            <div id="profileHeaderSection" class="bg-sidebarBg border border-borderDark rounded-2xl p-6 shadow-sm"></div>
 
-            <!-- Phần Header Profile -->
-            <div id="profileHeaderSection" class="bg-sidebarBg border border-borderDark rounded-2xl p-6 shadow-sm">
-                <!-- Render qua JS -->
-            </div>
-
-            <!-- Tabs: 2 Tab chính: Bài viết / Ghi chú -->
             <div class="border-b border-borderDark flex space-x-6 text-sm font-semibold">
                 <button type="button" id="tabPostsBtn" onclick="switchTab('posts')" class="pb-3 text-white border-b-2 border-substackOrange flex items-center space-x-2">
                     <i class="fa-regular fa-newspaper"></i>
@@ -59,15 +48,34 @@
                 </button>
             </div>
 
-            <!-- Khu vực nội dung Tab -->
-            <div id="profileTabContent" class="space-y-4">
-                <!-- Render động qua JavaScript -->
-            </div>
-
+            <div id="profileTabContent" class="space-y-4"></div>
         </main>
     </div>
 
-    <!-- MODAL CHỈNH SỬA HỒ SƠ (Chỉ chủ tài khoản thấy) -->
+    <!-- MODAL ĐĂNG KÝ LÀM BLOGGER -->
+    <div id="bloggerRequestModal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md p-6 relative shadow-2xl space-y-4 text-xs">
+            <div class="flex items-center justify-between border-b border-borderDark pb-3">
+                <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-pen-nib text-substackOrange"></i>
+                    <span>Đăng ký làm Blogger</span>
+                </h3>
+                <button type="button" onclick="closeBloggerRequestModal()" class="text-gray-400 hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div>
+                <label class="block text-gray-400 mb-1">Lý do / chủ đề bạn muốn viết (không bắt buộc)</label>
+                <textarea id="bloggerRequestReason" rows="3" maxlength="500" placeholder="Ví dụ: Mình muốn chia sẻ kiến thức về Backend, NestJS..." class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange"></textarea>
+            </div>
+            <div class="flex justify-end space-x-2 pt-2 border-t border-borderDark">
+                <button type="button" onclick="closeBloggerRequestModal()" class="px-4 py-2 bg-cardBg text-gray-300 rounded-xl hover:bg-borderDark">Hủy</button>
+                <button type="button" id="submitBloggerRequestBtn" onclick="submitBloggerRequest()" class="px-5 py-2 bg-substackOrange hover:bg-substackOrangeHover text-white font-semibold rounded-xl shadow">Gửi yêu cầu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CHỈNH SỬA HỒ SƠ -->
     <div id="editProfileModal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md p-6 relative shadow-2xl space-y-4">
             <div class="flex items-center justify-between border-b border-borderDark pb-3">
@@ -81,7 +89,6 @@
             </div>
 
             <div class="space-y-3 text-xs">
-                <!-- Khu vực tải ảnh đại diện -->
                 <div class="flex items-center space-x-4 pb-2">
                     <div class="relative w-16 h-16 flex-shrink-0">
                         <img id="editAvatarPreview" src="" alt="Avatar preview" class="hidden w-16 h-16 rounded-full object-cover border-2 border-borderDark">
@@ -95,9 +102,7 @@
                                 <i class="fa-solid fa-upload text-substackOrange"></i>
                                 <span data-i18n="upload.choose">Chọn ảnh từ máy</span>
                             </button>
-                            <button type="button" onclick="clearAvatarPreview()" class="px-2.5 py-1.5 text-gray-400 hover:text-rose-400 rounded-lg transition" data-i18n="upload.remove">
-                                Xóa ảnh
-                            </button>
+                            <button type="button" onclick="clearAvatarPreview()" class="px-2.5 py-1.5 text-gray-400 hover:text-rose-400 rounded-lg transition" data-i18n="upload.remove">Xóa ảnh</button>
                         </div>
                         <p class="text-[11px] text-gray-500" data-i18n="profile.avatar_upload_hint">Hỗ trợ JPG, PNG, WebP (tự động nén gọn).</p>
                     </div>
@@ -140,13 +145,11 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
-            <div id="followListModalBody" class="p-4 overflow-y-auto space-y-3 text-xs flex-1">
-                <!-- Render qua JS -->
-            </div>
+            <div id="followListModalBody" class="p-4 overflow-y-auto space-y-3 text-xs flex-1"></div>
         </div>
     </div>
 
-    <!-- Modal Báo Cáo Ghi Chú -->
+    <!-- MODAL BÁO CÁO GHI CHÚ -->
     <div id="noteReportModal" class="fixed inset-0 bg-black/75 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md p-6 relative shadow-2xl space-y-4 text-xs">
             <h3 class="font-bold text-white text-sm flex items-center space-x-2 text-rose-400">
@@ -171,15 +174,13 @@
         </div>
     </div>
 
-    <!-- Bottom Nav Mobile -->
     <nav id="appBottomNav"></nav>
 
-    <!-- Script & Mock Data -->
     <script src="../assets/js/mock-data.js"></script>
     <script src="../assets/js/i18n.js"></script>
     <script src="../assets/js/auth_session.js"></script>
     <script src="../assets/js/layout.js"></script>
-    <script src="../assets/js/follows-api.js"></script>
+    <script src="../assets/js/follows-api.js?v=7"></script>
     <script src="../assets/js/interactions-api.js"></script>
 
     <script>
@@ -196,6 +197,7 @@
         let currentProfileUser = null;
         let currentFollowStats = { followers_count: 0, following_count: 0, is_following: false };
         let fetchedProfilePosts = null;
+        let fetchedProfileNotes = null;
         let isUsingDatabase = false;
         let activeTab = 'posts';
         let reportingNoteId = null;
@@ -230,6 +232,93 @@
             if (Array.isArray(payload.data?.posts)) return payload.data.posts;
             if (Array.isArray(payload.data)) return payload.data;
             return [];
+        }
+
+        function extractNotesArray(payload) {
+            if (!payload) return [];
+            if (Array.isArray(payload)) return payload;
+            if (Array.isArray(payload.notes)) return payload.notes;
+            if (Array.isArray(payload.data?.notes)) return payload.data.notes;
+            if (Array.isArray(payload.data)) return payload.data;
+            return [];
+        }
+
+        function applyFollowStatsToDom(stats = currentFollowStats) {
+            currentFollowStats = {
+                followers_count: Number(stats?.followers_count ?? 0),
+                following_count: Number(stats?.following_count ?? 0),
+                is_following: Boolean(stats?.is_following)
+            };
+
+            const followersEl = document.getElementById('profileFollowersCount');
+            const followingEl = document.getElementById('profileFollowingCount');
+            if (followersEl) followersEl.textContent = String(currentFollowStats.followers_count);
+            if (followingEl) followingEl.textContent = String(currentFollowStats.following_count);
+
+            const btn = document.getElementById('profileFollowBtn');
+            if (btn) {
+                const isFollowing = currentFollowStats.is_following;
+                btn.className = `w-full sm:w-auto min-w-[132px] ${isFollowing ? 'followed bg-cardBg hover:bg-borderDark border border-borderDark text-gray-200' : 'bg-substackOrange hover:bg-substackOrangeHover text-white'} text-xs font-bold px-5 py-2.5 rounded-full transition shadow-sm flex items-center justify-center space-x-1.5`;
+                btn.innerHTML = `
+                    <i class="fa-solid ${isFollowing ? 'fa-check' : 'fa-plus'} text-[10px]"></i>
+                    <span class="font-bold">${Layout.escapeHtml(isFollowing ? tr('feed.following', {}, 'Following') : tr('feed.follow', {}, 'Follow'))}</span>
+                `;
+            }
+        }
+
+        async function syncBloggerRequestButton() {
+            const btn = document.getElementById('becomeBloggerBtn');
+            if (!btn) return;
+            try {
+                const fetcher = window.AuthSession?.authFetch || fetch;
+                const res = await fetcher(`${API_BASE_URL}/blogger-requests/me`, { cache: 'no-store' });
+                const json = await res.json().catch(() => ({}));
+                const status = json?.data?.status;
+                if (status === 'pending') {
+                    btn.disabled = true;
+                    btn.className = 'w-full sm:w-auto bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-semibold px-4 py-2.5 rounded-xl flex items-center justify-center space-x-2 cursor-not-allowed';
+                    btn.innerHTML = '<i class="fa-regular fa-clock"></i><span>Đang chờ duyệt Blogger</span>';
+                }
+            } catch (_) {}
+        }
+
+        function openBloggerRequestModal() {
+            const m = document.getElementById('bloggerRequestModal');
+            if (!m) return;
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeBloggerRequestModal() {
+            const m = document.getElementById('bloggerRequestModal');
+            if (!m) return;
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        async function submitBloggerRequest() {
+            const submitBtn = document.getElementById('submitBloggerRequestBtn');
+            const reason = (document.getElementById('bloggerRequestReason')?.value || '').trim();
+            if (submitBtn) submitBtn.disabled = true;
+            try {
+                const fetcher = window.AuthSession?.authFetch || fetch;
+                const res = await fetcher(`${API_BASE_URL}/blogger-requests`, {
+                    method: 'POST',
+                    headers: buildAuthHeaders(true),
+                    body: JSON.stringify({ reason })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || data?.success === false) {
+                    throw new Error(data.message || 'Không thể gửi yêu cầu.');
+                }
+                closeBloggerRequestModal();
+                Layout.showToast(data.message || 'Đã gửi yêu cầu làm Blogger!', 'success');
+                await syncBloggerRequestButton();
+            } catch (err) {
+                Layout.showToast(err?.message || 'Có lỗi xảy ra.', 'error');
+            } finally {
+                if (submitBtn) submitBtn.disabled = false;
+            }
         }
 
         function syncAvatarPreviewFromInput(val) {
@@ -393,6 +482,59 @@
             }
         }
 
+        async function loadProfileNotesIfNeeded(user) {
+            fetchedProfileNotes = null;
+            if (!user?.id) return;
+
+            const fetcher = window.AuthSession?.authFetch || fetch;
+            const urls = [
+                `${API_BASE_URL}/notes?authorId=${encodeURIComponent(user.id)}`,
+                `${API_BASE_URL}/notes?author_id=${encodeURIComponent(user.id)}`,
+                `${API_BASE_URL}/notes?userId=${encodeURIComponent(user.id)}`
+            ];
+
+            for (const url of urls) {
+                try {
+                    const res = await fetcher(url, { cache: 'no-store', signal: AbortSignal.timeout(3500) });
+                    if (!res.ok) continue;
+                    const json = await res.json().catch(() => null);
+                    const list = extractNotesArray(json);
+                    if (Array.isArray(list)) {
+                        const filtered = list.filter((n) => {
+                            const ownerId = n?.author_id ?? n?.user_id ?? n?.author?.id;
+                            return ownerId == null || String(ownerId) === String(user.id);
+                        });
+                        fetchedProfileNotes = filtered;
+                        return;
+                    }
+                } catch (_) {}
+            }
+
+            if (Array.isArray(user.notes)) {
+                fetchedProfileNotes = user.notes;
+            }
+        }
+
+        async function fetchFollowListFallback(userId, type) {
+            const fetcher = window.AuthSession?.authFetch || fetch;
+            const endpoint = type === 'followers' ? 'followers' : 'following';
+            const urls = [
+                `${API_BASE_URL}/follows/${encodeURIComponent(userId)}/${endpoint}`,
+                `${API_ORIGIN}/follows/${encodeURIComponent(userId)}/${endpoint}`
+            ];
+
+            for (const url of urls) {
+                try {
+                    const res = await fetcher(url, { cache: 'no-store', signal: AbortSignal.timeout(3500) });
+                    if (!res.ok) continue;
+                    const json = await res.json().catch(() => null);
+                    const data = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : null);
+                    if (data) return { success: true, data };
+                } catch (_) {}
+            }
+            return { success: false, data: [] };
+        }
+
         async function loadProfile() {
             const state = Layout.getDemoState();
             const headerBox = document.getElementById('profileHeaderSection');
@@ -403,37 +545,14 @@
             const handleParam = (urlParams.get('handle') || (currentUser ? currentUser.handle : 'hoanganh')).trim();
 
             if (state === 'loading') {
-                headerBox.innerHTML = `
-                    <div class="animate-pulse space-y-4">
-                        <div class="flex items-center space-x-4">
-                            <div class="w-20 h-20 bg-borderDark rounded-full"></div>
-                            <div class="space-y-2 flex-1">
-                                <div class="w-40 h-6 bg-borderDark rounded"></div>
-                                <div class="w-24 h-4 bg-borderDark rounded"></div>
-                            </div>
-                        </div>
-                        <div class="w-full h-8 bg-borderDark rounded"></div>
-                    </div>
-                `;
-                contentArea.innerHTML = Array(2).fill(0).map(() => `
-                    <div class="bg-sidebarBg border border-borderDark rounded-2xl p-5 space-y-3 animate-pulse">
-                        <div class="w-1/2 h-5 bg-borderDark rounded"></div>
-                        <div class="w-full h-12 bg-borderDark rounded"></div>
-                    </div>
-                `).join('');
+                headerBox.innerHTML = `<div class="animate-pulse space-y-4"><div class="h-20 bg-borderDark rounded"></div></div>`;
+                contentArea.innerHTML = '';
                 return;
             }
 
             if (state === 'error') {
                 headerBox.innerHTML = `<h2 class="text-base font-bold text-rose-400">${Layout.escapeHtml(tr('profile.load_error_header', {}, 'Unable to load profile information'))}</h2>`;
-                contentArea.innerHTML = `
-                    <div class="bg-sidebarBg border border-rose-900/40 rounded-2xl p-8 text-center space-y-3">
-                        <i class="fa-solid fa-triangle-exclamation text-rose-500 text-3xl"></i>
-                        <h3 class="text-sm font-bold text-white">${Layout.escapeHtml(tr('profile.load_error_title', {}, 'Cannot connect to the server'))}</h3>
-                        <p class="text-xs text-gray-400">${Layout.escapeHtml(tr('profile.load_error_desc', {}, 'Please try again later.'))}</p>
-                        <button type="button" onclick="Layout.setDemoState('normal')" class="bg-substackOrange text-white text-xs px-4 py-2 rounded-lg">${Layout.escapeHtml(tr('common.retry', {}, 'Retry'))}</button>
-                    </div>
-                `;
+                contentArea.innerHTML = '';
                 return;
             }
 
@@ -449,11 +568,20 @@
                 if (res.ok && dbUser && (dbUser.id || dbUser.handle)) {
                     currentProfileUser = dbUser;
                     isUsingDatabase = true;
+                    currentFollowStats = {
+                        followers_count: Number(dbUser.followers_count ?? 0),
+                        following_count: Number(dbUser.following_count ?? 0),
+                        is_following: Boolean(dbUser.is_following)
+                    };
+                    renderProfileHeader(currentProfileUser);
+                    renderTabContent();
+
                     await Promise.all([
                         refreshFollowStats(currentProfileUser.id),
-                        loadProfilePostsIfNeeded(currentProfileUser)
+                        loadProfilePostsIfNeeded(currentProfileUser),
+                        loadProfileNotesIfNeeded(currentProfileUser)
                     ]);
-                    renderProfileHeader(currentProfileUser);
+                    applyFollowStatsToDom(currentFollowStats);
                     renderTabContent();
                     return;
                 }
@@ -467,22 +595,15 @@
 
             isUsingDatabase = false;
             fetchedProfilePosts = null;
+            fetchedProfileNotes = null;
             const user = apiNotFound
                 ? null
                 : (MockData.users || []).find(u => String(u.handle || '').toLowerCase() === handleParam.toLowerCase());
 
             if (!user || state === 'empty') {
                 currentProfileUser = null;
-                headerBox.innerHTML = `
-                    <div class="text-center py-6 space-y-2">
-                        <i class="fa-regular fa-user text-3xl text-gray-500"></i>
-                        <h2 class="text-lg font-bold text-white">${Layout.escapeHtml(tr('profile.not_found', {}, 'This user could not be found.'))}</h2>
-                        <p class="text-xs text-gray-400">${Layout.escapeHtml(tr('profile.not_found_desc', { handle: handleParam }, `No account found with the handle @${handleParam}`))}</p>
-                    </div>
-                `;
+                headerBox.innerHTML = `<div class="text-center py-6"><h2 class="text-lg font-bold text-white">${Layout.escapeHtml(tr('profile.not_found', {}, 'This user could not be found.'))}</h2></div>`;
                 contentArea.innerHTML = '';
-                document.getElementById('tabPostsCount').textContent = '0';
-                document.getElementById('tabNotesCount').textContent = '0';
                 return;
             }
 
@@ -492,18 +613,22 @@
                 following_count: (MockData.follows || []).filter(f => f.follower_id == user.id).length,
                 is_following: false,
             };
-            await refreshFollowStats(currentProfileUser.id);
             renderProfileHeader(user);
             renderTabContent();
         }
 
         async function refreshFollowStats(userId) {
-            if (!userId || !window.FollowsApi) return;
+            if (!userId) return;
             try {
-                const stats = await window.FollowsApi.getStats(userId);
-                if (stats && typeof stats.followers_count === 'number') {
-                    currentFollowStats = stats;
+                if (typeof window.FollowsApi?.getStats === 'function') {
+                    const stats = await window.FollowsApi.getStats(userId);
+                    currentFollowStats = {
+                        followers_count: Number(stats?.followers_count ?? 0),
+                        following_count: Number(stats?.following_count ?? 0),
+                        is_following: Boolean(stats?.is_following)
+                    };
                 }
+                applyFollowStatsToDom(currentFollowStats);
             } catch (err) {
                 console.warn('Follow stats API fallback:', err);
             }
@@ -557,8 +682,14 @@
                         </div>
                     </div>
 
-                    <div class="flex items-center space-x-3 w-full sm:w-auto">
+                    <div class="flex flex-col sm:flex-row items-center gap-2.5 w-full sm:w-auto">
                         ${isOwner ? `
+                            ${roleId === 3 ? `
+                                <button type="button" id="becomeBloggerBtn" onclick="openBloggerRequestModal()" class="w-full sm:w-auto bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-bold px-4 py-2.5 rounded-xl transition shadow flex items-center justify-center space-x-2">
+                                    <i class="fa-solid fa-pen-nib"></i>
+                                    <span>Đăng ký làm Blogger</span>
+                                </button>
+                            ` : ''}
                             <button type="button" onclick="openEditProfileModal()" class="w-full sm:w-auto bg-cardBg hover:bg-borderDark border border-borderDark text-white text-xs font-semibold px-5 py-2.5 rounded-xl transition shadow flex items-center justify-center space-x-2">
                                 <i class="fa-solid fa-pen-to-square"></i>
                                 <span>${Layout.escapeHtml(tr('profile.edit', {}, 'Edit profile'))}</span>
@@ -576,6 +707,10 @@
                     ${Layout.escapeHtml(user.bio || tr('profile.no_bio', {}, 'No bio has been added yet.'))}
                 </div>
             `;
+
+            if (isOwner && roleId === 3) {
+                syncBloggerRequestButton();
+            }
         }
 
         async function toggleFollowProfile(btn) {
@@ -586,27 +721,14 @@
                     Layout.showToast(tr('profile.cannot_follow_self', {}, 'You cannot follow yourself.'), 'warning');
                     return;
                 }
-
                 try {
                     const res = await window.FollowsApi.toggle(currentProfileUser.id);
                     const isFollowing = !!res?.following;
-                    if (res?.data) {
-                        currentFollowStats = res.data;
-                    } else {
-                        currentFollowStats.is_following = isFollowing;
-                    }
-
-                    btn.className = `w-full sm:w-auto min-w-[132px] ${isFollowing ? 'followed bg-cardBg hover:bg-borderDark border border-borderDark text-gray-200' : 'bg-substackOrange hover:bg-substackOrangeHover text-white'} text-xs font-bold px-5 py-2.5 rounded-full transition shadow-sm flex items-center justify-center space-x-1.5`;
-                    btn.innerHTML = `
-                        <i class="fa-solid ${isFollowing ? 'fa-check' : 'fa-plus'} text-[10px]"></i>
-                        <span class="font-bold">${Layout.escapeHtml(isFollowing ? tr('feed.following', {}, 'Following') : tr('feed.follow', {}, 'Follow'))}</span>
-                    `;
-
-                    const followersEl = document.getElementById('profileFollowersCount');
-                    const followingEl = document.getElementById('profileFollowingCount');
-                    if (followersEl) followersEl.textContent = String(currentFollowStats.followers_count ?? 0);
-                    if (followingEl) followingEl.textContent = String(currentFollowStats.following_count ?? 0);
-
+                    const nextStats = res?.data && typeof res.data === 'object'
+                        ? { ...res.data, is_following: isFollowing }
+                        : { ...currentFollowStats, is_following: isFollowing };
+                    applyFollowStatsToDom(nextStats);
+                    await refreshFollowStats(currentProfileUser.id);
                     const name = currentProfileUser.display_name || currentProfileUser.handle || '';
                     Layout.showToast(res?.message || (isFollowing ? tr('profile.follow_success', { name }, `You are now following ${name}.`) : tr('profile.unfollow_success', { name }, `You unfollowed ${name}.`)), 'success');
                 } catch (err) {
@@ -620,60 +742,39 @@
             const modal = document.getElementById('followListModal');
             const title = document.getElementById('followListModalTitle');
             const body = document.getElementById('followListModalBody');
-
             const name = currentProfileUser.display_name || currentProfileUser.handle || '';
             const titleText = type === 'followers'
                 ? tr('profile.followers_modal_title', { name }, `Followers of ${name}`)
                 : tr('profile.following_modal_title', { name }, `People ${name} follows`);
-
-            title.innerHTML = type === 'followers'
-                ? `<i class="fa-solid fa-users text-substackOrange"></i><span>${Layout.escapeHtml(titleText)}</span>`
-                : `<i class="fa-solid fa-user-check text-substackOrange"></i><span>${Layout.escapeHtml(titleText)}</span>`;
-
+            title.innerHTML = `<i class="fa-solid fa-users text-substackOrange"></i><span>${Layout.escapeHtml(titleText)}</span>`;
             body.innerHTML = `<div class="py-8 text-center text-gray-400">${Layout.escapeHtml(tr('common.loading', {}, 'Loading data...'))}</div>`;
             modal.classList.remove('hidden');
             modal.classList.add('flex');
 
             try {
                 const res = type === 'followers'
-                    ? await window.FollowsApi.getFollowers(currentProfileUser.id)
-                    : await window.FollowsApi.getFollowing(currentProfileUser.id);
+                    ? (typeof window.FollowsApi?.getFollowers === 'function' ? await window.FollowsApi.getFollowers(currentProfileUser.id) : await fetchFollowListFallback(currentProfileUser.id, 'followers'))
+                    : (typeof window.FollowsApi?.getFollowing === 'function' ? await window.FollowsApi.getFollowing(currentProfileUser.id) : await fetchFollowListFallback(currentProfileUser.id, 'following'));
                 const users = Array.isArray(res?.data) ? res.data : [];
-
+                const me = Layout.getCurrentUser();
+                const isOwnProfile = me && String(me.id) === String(currentProfileUser.id);
                 if (users.length === 0) {
-                    body.innerHTML = `
-                        <div class="py-8 text-center text-gray-400">
-                            ${Layout.escapeHtml(tr('profile.follow_list_empty_desc', {}, 'No one is in this list yet.'))}
-                        </div>
-                    `;
+                    body.innerHTML = `<div class="py-8 text-center text-gray-400">${Layout.escapeHtml(tr('profile.follow_list_empty_desc', {}, 'No one is in this list yet.'))}</div>`;
                     return;
                 }
-
-                const me = Layout.getCurrentUser();
                 body.innerHTML = users.map(u => {
                     const isMe = me && String(me.id) === String(u.id);
-                    const following = !!u.is_following;
-                    const avatarHtml = Layout.renderAvatar({
-                        src: u.avatar_url,
-                        name: u.display_name,
-                        handle: u.handle,
-                        sizeClass: 'w-10 h-10',
-                        textClass: 'text-xs'
-                    });
+                    const following = type === 'following' && isOwnProfile ? true : !!u.is_following;
                     return `
                         <div class="flex items-center justify-between gap-3 bg-darkBg border border-borderDark rounded-xl p-3">
                             <a href="profile.html?handle=${encodeURIComponent(u.handle)}" class="flex items-center space-x-3 min-w-0 flex-1">
-                                ${avatarHtml}
+                                ${Layout.renderAvatar({ src: u.avatar_url, name: u.display_name, handle: u.handle, sizeClass: 'w-10 h-10', textClass: 'text-xs' })}
                                 <div class="min-w-0">
                                     <p class="font-bold text-white truncate">${Layout.escapeHtml(u.display_name)}</p>
                                     <p class="text-[11px] text-gray-400 truncate">@${Layout.escapeHtml(u.handle)}</p>
                                 </div>
                             </a>
-                            ${isMe ? '' : `
-                                <button type="button" onclick="toggleFollowInList('${u.id}', this)" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition flex-shrink-0 ${following ? 'bg-cardBg border border-borderDark text-white' : 'bg-substackOrange hover:bg-substackOrangeHover text-white'}">
-                                    ${Layout.escapeHtml(following ? tr('feed.following', {}, 'Following') : tr('feed.follow', {}, 'Follow'))}
-                                </button>
-                            `}
+                            ${isMe ? '' : `<button type="button" onclick="toggleFollowInList('${u.id}', this)" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition flex-shrink-0 ${following ? 'bg-cardBg border border-borderDark text-white' : 'bg-substackOrange hover:bg-substackOrangeHover text-white'}">${Layout.escapeHtml(following ? tr('feed.following', {}, 'Following') : tr('feed.follow', {}, 'Follow'))}</button>`}
                         </div>
                     `;
                 }).join('');
@@ -689,14 +790,7 @@
                     const following = !!res?.following;
                     btn.className = `px-3 py-1.5 rounded-lg text-[11px] font-bold transition flex-shrink-0 ${following ? 'bg-cardBg border border-borderDark text-white' : 'bg-substackOrange hover:bg-substackOrangeHover text-white'}`;
                     btn.textContent = following ? tr('feed.following', {}, 'Following') : tr('feed.follow', {}, 'Follow');
-
-                    if (currentProfileUser?.id) {
-                        await refreshFollowStats(currentProfileUser.id);
-                        const followersEl = document.getElementById('profileFollowersCount');
-                        const followingEl = document.getElementById('profileFollowingCount');
-                        if (followersEl) followersEl.textContent = String(currentFollowStats.followers_count ?? 0);
-                        if (followingEl) followingEl.textContent = String(currentFollowStats.following_count ?? 0);
-                    }
+                    if (currentProfileUser?.id) await refreshFollowStats(currentProfileUser.id);
                 } catch (err) {
                     Layout.showToast(err?.message || tr('profile.follow_error', {}, 'Unable to update follow status.'), 'error');
                 }
@@ -711,128 +805,45 @@
 
         function switchTab(tab) {
             activeTab = tab;
-            const postsBtn = document.getElementById('tabPostsBtn');
-            const notesBtn = document.getElementById('tabNotesBtn');
-
-            if (tab === 'posts') {
-                postsBtn.className = "pb-3 text-white border-b-2 border-substackOrange flex items-center space-x-2";
-                notesBtn.className = "pb-3 text-gray-400 hover:text-white flex items-center space-x-2";
-            } else {
-                notesBtn.className = "pb-3 text-white border-b-2 border-substackOrange flex items-center space-x-2";
-                postsBtn.className = "pb-3 text-gray-400 hover:text-white flex items-center space-x-2";
-            }
+            document.getElementById('tabPostsBtn').className = tab === 'posts'
+                ? 'pb-3 text-white border-b-2 border-substackOrange flex items-center space-x-2'
+                : 'pb-3 text-gray-400 hover:text-white flex items-center space-x-2';
+            document.getElementById('tabNotesBtn').className = tab === 'notes'
+                ? 'pb-3 text-white border-b-2 border-substackOrange flex items-center space-x-2'
+                : 'pb-3 text-gray-400 hover:text-white flex items-center space-x-2';
             renderTabContent();
         }
 
         function renderTabContent() {
             if (!currentProfileUser) return;
             const container = document.getElementById('profileTabContent');
-
             const rawPosts =
                 (Array.isArray(fetchedProfilePosts) && fetchedProfilePosts) ||
                 (Array.isArray(currentProfileUser.posts) && currentProfileUser.posts) ||
-                (Array.isArray(currentProfileUser.data?.posts) && currentProfileUser.data.posts) ||
-                (MockData.posts || []).filter(
-                    (p) =>
-                        String(p.author_id ?? p.user_id) === String(currentProfileUser.id) &&
-                        !p.deleted_at
-                );
-
+                (MockData.posts || []).filter((p) => String(p.author_id ?? p.user_id) === String(currentProfileUser.id) && !p.deleted_at);
             const allPosts = rawPosts.filter((p) => !p.status || p.status === 'published');
-
-            const allNotes = isUsingDatabase && Array.isArray(currentProfileUser.notes)
-                ? currentProfileUser.notes
-                : (MockData.notes || []).filter(n => String(n.author_id ?? n.user_id) === String(currentProfileUser.id));
+            const allNotes =
+                (Array.isArray(fetchedProfileNotes) && fetchedProfileNotes) ||
+                (isUsingDatabase && Array.isArray(currentProfileUser.notes) ? currentProfileUser.notes : (MockData.notes || []).filter(n => String(n.author_id ?? n.user_id) === String(currentProfileUser.id)));
 
             document.getElementById('tabPostsCount').textContent = allPosts.length;
             document.getElementById('tabNotesCount').textContent = allNotes.length;
 
             if (activeTab === 'posts') {
                 if (allPosts.length === 0) {
-                    container.innerHTML = `
-                        <div class="bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-2">
-                            <i class="fa-regular fa-newspaper text-3xl text-gray-500"></i>
-                            <h3 class="text-sm font-bold text-white">${Layout.escapeHtml(tr('profile.posts_empty_title', {}, 'No published posts yet'))}</h3>
-                            <p class="text-xs text-gray-400">${Layout.escapeHtml(tr('profile.posts_empty_desc', {}, 'This author has not published any public posts.'))}</p>
-                        </div>
-                    `;
+                    container.innerHTML = `<div class="bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-2"><h3 class="text-sm font-bold text-white">${Layout.escapeHtml(tr('profile.posts_empty_title', {}, 'No published posts yet'))}</h3></div>`;
                     return;
                 }
-
                 container.innerHTML = allPosts.map(post => {
                     const rawContent = (post.content || post.content_html || '').replace(/<[^>]*>?/gm, '');
-                    return `
-                        <div class="bg-sidebarBg border border-borderDark hover:border-gray-600 rounded-2xl p-5 transition shadow-sm space-y-2.5">
-                            <span class="text-[11px] text-gray-500">${Layout.formatDate(post.published_at || post.created_at)}</span>
-                            <a href="post-detail.html?slug=${encodeURIComponent(post.slug)}" class="block group">
-                                <h3 class="text-base font-bold text-white group-hover:text-substackOrange transition line-clamp-2">
-                                    ${Layout.escapeHtml(post.title)}
-                                </h3>
-                                <p class="text-xs sm:text-sm text-gray-300 line-clamp-2 mt-1 leading-relaxed">
-                                    ${Layout.escapeHtml(rawContent)}
-                                </p>
-                            </a>
-                            <div class="flex items-center justify-between text-xs text-gray-400 pt-2 border-t border-borderDark">
-                                <span class="text-[11px] text-gray-500"><i class="fa-regular fa-eye mr-1"></i>${Layout.formatNumber(post.views_count || 0)} ${Layout.escapeHtml(tr('feed.views', {}, 'views'))}</span>
-                                <a href="post-detail.html?slug=${encodeURIComponent(post.slug)}" class="text-substackOrange hover:underline font-medium">${Layout.escapeHtml(tr('common.read_more', {}, 'Read more'))}</a>
-                            </div>
-                        </div>
-                    `;
+                    return `<div class="bg-sidebarBg border border-borderDark rounded-2xl p-5 space-y-2.5"><span class="text-[11px] text-gray-500">${Layout.formatDate(post.published_at || post.created_at)}</span><a href="post-detail.html?slug=${encodeURIComponent(post.slug)}" class="block group"><h3 class="text-base font-bold text-white group-hover:text-substackOrange transition line-clamp-2">${Layout.escapeHtml(post.title)}</h3><p class="text-xs sm:text-sm text-gray-300 line-clamp-2 mt-1">${Layout.escapeHtml(rawContent)}</p></a></div>`;
                 }).join('');
             } else {
                 if (allNotes.length === 0) {
-                    container.innerHTML = `
-                        <div class="bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-2">
-                            <i class="fa-regular fa-note-sticky text-3xl text-gray-500"></i>
-                            <h3 class="text-sm font-bold text-white">${Layout.escapeHtml(tr('profile.notes_empty_title', {}, 'No notes yet'))}</h3>
-                            <p class="text-xs text-gray-400">${Layout.escapeHtml(tr('profile.notes_empty_desc', {}, 'This author has not shared any short notes.'))}</p>
-                        </div>
-                    `;
+                    container.innerHTML = `<div class="bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-2"><h3 class="text-sm font-bold text-white">${Layout.escapeHtml(tr('profile.notes_empty_title', {}, 'No notes yet'))}</h3></div>`;
                     return;
                 }
-
-                container.innerHTML = allNotes.map(note => {
-                    const noteReactions = (MockData.reactions || []).filter(r => r.target_type === 'note' && r.note_id == note.id);
-                    const avatarHtml = Layout.renderAvatar({
-                        src: currentProfileUser.avatar_url,
-                        name: currentProfileUser.display_name,
-                        handle: currentProfileUser.handle,
-                        sizeClass: 'w-8 h-8',
-                        textClass: 'text-[11px]'
-                    });
-                    return `
-                        <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 sm:p-5 space-y-3 shadow-sm">
-                            <div class="flex items-center justify-between">
-                                <div class="flex items-center space-x-2.5">
-                                    ${avatarHtml}
-                                    <div>
-                                        <p class="font-bold text-xs text-white">${Layout.escapeHtml(currentProfileUser.display_name)}</p>
-                                        <span class="text-[10px] text-gray-500">${Layout.formatDate(note.created_at)}</span>
-                                    </div>
-                                </div>
-                                <button type="button" onclick="openNoteReport(${note.id})" class="text-gray-500 hover:text-rose-400 text-xs" title="${Layout.escapeHtml(tr('profile.report_note', {}, 'Report note'))}">
-                                    <i class="fa-regular fa-flag"></i>
-                                </button>
-                            </div>
-
-                            <p class="text-xs sm:text-sm text-gray-200 leading-relaxed">${Layout.escapeHtml(note.content)}</p>
-
-                            ${note.image_url ? `
-                                <div class="rounded-xl overflow-hidden max-h-56 border border-borderDark">
-                                    <img src="${Layout.escapeHtml(note.image_url)}" alt="${Layout.escapeHtml(tr('profile.note_image_alt', {}, 'Note image'))}" class="w-full h-full object-cover">
-                                </div>
-                            ` : ''}
-
-                            <div class="pt-2 border-t border-borderDark flex items-center justify-between text-xs text-gray-400">
-                                <button type="button" onclick="reactToNote(${note.id})" class="flex items-center space-x-1 hover:text-rose-400 transition">
-                                    <i class="fa-regular fa-heart"></i>
-                                    <span>${noteReactions.length} ${Layout.escapeHtml(tr('feed.like', {}, 'Like'))}</span>
-                                </button>
-                                <span class="text-[10px] text-gray-500">${Layout.escapeHtml(tr('profile.short_note', {}, 'Short note'))}</span>
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                container.innerHTML = allNotes.map(note => `<div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 sm:p-5 space-y-3"><p class="text-xs sm:text-sm text-gray-200">${Layout.escapeHtml(note.content || '')}</p></div>`).join('');
             }
         }
 
@@ -842,151 +853,47 @@
             const newBio = document.getElementById('editBio').value.trim();
             const newAvatar = document.getElementById('editAvatarUrl').value.trim() || null;
             const currentHandle = currentProfileUser.handle;
-
-            if (!newName || !newHandle) {
-                Layout.showToast(tr('profile.required_name_handle', {}, 'Display name and handle are required.'), 'warning');
-                return;
-            }
-
+            if (!newName || !newHandle) return;
             try {
                 const fetcher = window.AuthSession?.authFetch || fetch;
                 const res = await fetcher(`${API_BASE_URL}/users/${encodeURIComponent(currentHandle)}`, {
                     method: 'PUT',
                     headers: buildAuthHeaders(true),
-                    body: JSON.stringify({
-                        display_name: newName,
-                        handle: newHandle,
-                        bio: newBio,
-                        avatar_url: newAvatar
-                    }),
-                    signal: AbortSignal.timeout(4000)
+                    body: JSON.stringify({ display_name: newName, handle: newHandle, bio: newBio, avatar_url: newAvatar })
                 });
-
                 const data = await res.json();
-
                 if (res.ok && data.success) {
-                    const updated = data.user || data.data || {};
-                    const savedAuthUser = JSON.parse(localStorage.getItem('auth_user') || '{}');
-                    const updatedUser = {
-                        ...savedAuthUser,
-                        display_name: updated.display_name ?? newName,
-                        handle: updated.handle ?? newHandle,
-                        bio: updated.bio ?? newBio,
-                        avatar_url: updated.avatar_url !== undefined ? updated.avatar_url : newAvatar
-                    };
-                    if (typeof Layout.saveSession === 'function') {
-                        Layout.saveSession(updatedUser);
-                    } else {
-                        localStorage.setItem('auth_user', JSON.stringify(updatedUser));
-                    }
-
                     closeEditProfileModal();
                     Layout.showToast(tr('profile.saved', {}, 'Profile updated successfully.'), 'success');
-
-                    setTimeout(() => {
-                        window.location.href = `profile.html?handle=${encodeURIComponent(updatedUser.handle)}`;
-                    }, 350);
-                    return;
-                } else if (!res.ok && data.message) {
-                    Layout.showToast(data.message, 'error');
-                    return;
+                    setTimeout(() => { window.location.href = `profile.html?handle=${encodeURIComponent(newHandle)}`; }, 350);
                 }
             } catch (err) {
-                console.warn('Profile update API fallback to MockData:', err);
+                Layout.showToast(err?.message || 'Lỗi cập nhật hồ sơ.', 'error');
             }
-
-            currentProfileUser.display_name = newName;
-            currentProfileUser.handle = newHandle;
-            currentProfileUser.bio = newBio;
-            currentProfileUser.avatar_url = newAvatar;
-
-            const mockFound = (MockData.users || []).find(u => u.handle.toLowerCase() === currentHandle.toLowerCase());
-            if (mockFound) {
-                mockFound.display_name = newName;
-                mockFound.handle = newHandle;
-                mockFound.bio = newBio;
-                mockFound.avatar_url = newAvatar;
-            }
-
-            closeEditProfileModal();
-            Layout.showToast(tr('profile.saved', {}, 'Profile updated successfully.'), 'success');
-            loadProfile();
-        }
-
-        function reactToNote(noteId) {
-            Layout.requireAuth(() => {
-                const user = Layout.getCurrentUser();
-                (MockData.reactions = MockData.reactions || []).push({
-                    user_id: user.id,
-                    target_type: 'note',
-                    post_id: null,
-                    note_id: noteId,
-                    comment_id: null,
-                    type: 'like'
-                });
-                Layout.showToast(tr('profile.note_liked', {}, 'Note liked!'), 'success');
-                renderTabContent();
-            });
         }
 
         function openNoteReport(noteId) {
-            Layout.requireAuth(() => {
-                reportingNoteId = noteId;
-                const modal = document.getElementById('noteReportModal');
-                modal.classList.remove('hidden');
-                modal.classList.add('flex');
-            });
+            Layout.requireAuth(() => { reportingNoteId = noteId; document.getElementById('noteReportModal').classList.remove('hidden'); document.getElementById('noteReportModal').classList.add('flex'); });
         }
-
-        function closeNoteReportModal() {
-            const modal = document.getElementById('noteReportModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
-
+        function closeNoteReportModal() { document.getElementById('noteReportModal').classList.add('hidden'); document.getElementById('noteReportModal').classList.remove('flex'); }
         async function submitNoteReport() {
-            const code = document.querySelector('input[name="noteReportReason"]:checked')?.value || 'other';
-            const reason = code === 'spam'
-                ? tr('profile.report_reason_spam', {}, 'Spam or advertising')
-                : code === 'harassment'
-                    ? tr('detail.report_reason_harass', {}, 'Hate speech, defamation or harassment')
-                    : tr('profile.report_default_reason', {}, 'Inappropriate content');
-
             if (!reportingNoteId || !window.InteractionsApi) return;
-
-            try {
-                await window.InteractionsApi.createReport({
-                    target_type: 'note',
-                    target_id: Number(reportingNoteId),
-                    note_id: Number(reportingNoteId),
-                    reason,
-                });
-                closeNoteReportModal();
-                Layout.showToast(tr('profile.report_success', {}, 'Report submitted. Thank you for your feedback!'), 'success');
-            } catch (err) {
-                Layout.showToast(err?.message || tr('report.error', {}, 'Unable to submit report.'), 'error');
-            }
+            await window.InteractionsApi.createReport({ target_type: 'note', target_id: Number(reportingNoteId), note_id: Number(reportingNoteId), reason: 'spam' });
+            closeNoteReportModal();
+            Layout.showToast(tr('profile.report_success', {}, 'Report submitted.'), 'success');
         }
-
         function openEditProfileModal() {
             if (!currentProfileUser) return;
             document.getElementById('editDisplayName').value = currentProfileUser.display_name || '';
             document.getElementById('editHandle').value = currentProfileUser.handle || '';
             document.getElementById('editBio').value = currentProfileUser.bio || '';
             document.getElementById('editAvatarUrl').value = currentProfileUser.avatar_url || '';
-            const fileInput = document.getElementById('editAvatarFileInput');
-            if (fileInput) fileInput.value = '';
             syncAvatarPreviewFromInput(currentProfileUser.avatar_url || '');
-            const modal = document.getElementById('editProfileModal');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
+            document.getElementById('editProfileModal').classList.remove('hidden');
+            document.getElementById('editProfileModal').classList.add('flex');
         }
-
-        function closeEditProfileModal() {
-            const modal = document.getElementById('editProfileModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
-        }
+        function closeEditProfileModal() { document.getElementById('editProfileModal').classList.add('hidden'); document.getElementById('editProfileModal').classList.remove('flex'); }
     </script>
 </body>
 </html>
+

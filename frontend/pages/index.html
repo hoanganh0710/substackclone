@@ -111,7 +111,7 @@
             <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 shadow-sm">
                 <div class="flex items-center justify-between mb-3 border-b border-borderDark pb-2">
                     <h3 class="font-bold text-sm text-white" data-i18n="feed.suggested_authors">Tác giả đề xuất</h3>
-                    <button type="button" onclick="openSuggestedAuthorsModal()" class="text-xs text-substackOrange hover:underline" data-i18n="feed.see_more">Xem thêm</button>
+                    <button type="button" onclick="openSuggestedAuthorsModal()" class="text-xs text-substackOrange hover:underline whitespace-nowrap" data-i18n="feed.see_more">Xem thêm</button>
                 </div>
                 <div id="recommendedAuthorsList" class="space-y-3"></div>
             </div>
@@ -197,7 +197,7 @@
     <script src="../assets/js/views-helper.js"></script>
     <script src="../assets/js/layout.js"></script>
     <script src="../assets/js/interactions-api.js"></script>
-    <script src="../assets/js/follows-api.js"></script>
+    <script src="../assets/js/follows-api.js?v=2"></script>
 
     <script>
         const NOTES_STORAGE_KEY = 'substack_demo_notes_v1';
@@ -386,8 +386,8 @@
             tabsWrap.querySelectorAll('[data-feed-mode]').forEach((btn) => {
                 const active = btn.getAttribute('data-feed-mode') === currentFeedMode;
                 btn.className = active
-                    ? 'px-4 py-1.5 rounded-full font-semibold bg-substackOrange text-white transition'
-                    : 'px-4 py-1.5 rounded-full font-semibold bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange transition';
+                    ? 'px-4 py-1.5 rounded-full font-semibold bg-substackOrange text-white transition whitespace-nowrap'
+                    : 'px-4 py-1.5 rounded-full font-semibold bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange transition whitespace-nowrap';
             });
         }
 
@@ -548,7 +548,7 @@
 
             const rowsHtml = nextSlice.map(u => `
                 <div data-suggested-row class="flex items-center justify-between gap-3 p-3 rounded-xl bg-darkBg border border-borderDark">
-                    <a href="profile.html?handle=${encodeURIComponent(u.handle)}" class="flex items-center gap-3 min-w-0">
+                    <a href="profile.html?handle=${encodeURIComponent(u.handle)}" class="flex items-center gap-3 min-w-0 flex-1">
                         ${Layout.renderAvatar({
                             src: u.avatar_url,
                             name: u.display_name,
@@ -556,12 +556,12 @@
                             sizeClass: 'w-10 h-10',
                             textClass: 'text-xs'
                         })}
-                        <div class="min-w-0">
+                        <div class="min-w-0 flex-1">
                             <p class="font-bold text-white truncate hover:text-substackOrange transition">${Layout.escapeHtml(u.display_name || 'Tác giả')}</p>
                             <p class="text-[11px] text-gray-400 truncate">@${Layout.escapeHtml(u.handle || 'user')} • <strong class="text-gray-200">${Number(u.posts_count || 0)}</strong> ${Layout.escapeHtml(tr('feed.posts_unit', {}, 'bài'))} • <strong class="text-gray-200">${Number(u.followers_count || 0)}</strong> ${Layout.escapeHtml(tr('feed.followers_unit', {}, 'theo dõi'))}</p>
                         </div>
                     </a>
-                    ${renderFollowButtonHtml(u.id, 'text-[11px] px-3 py-1.5 flex-shrink-0')}
+                    ${renderFollowButtonHtml(u.id, 'text-[11px] px-3 py-1.5')}
                 </div>
             `).join('');
 
@@ -981,24 +981,24 @@
 
             return `
                 <article class="bg-sidebarBg border border-borderDark hover:border-gray-600 rounded-2xl p-5 transition shadow-sm space-y-4" id="feed-post-${post.id}">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center space-x-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center space-x-3 min-w-0 flex-1">
                             <a href="profile.html?handle=${encodeURIComponent(author.handle)}" class="flex-shrink-0">
                                 ${authorAvatarHtml}
                             </a>
-                            <div>
-                                <div class="flex items-center space-x-1.5">
-                                    <a href="profile.html?handle=${encodeURIComponent(author.handle)}" class="font-bold text-sm text-white hover:text-substackOrange transition line-clamp-1">
+                            <div class="min-w-0">
+                                <div class="flex items-center space-x-1.5 min-w-0">
+                                    <a href="profile.html?handle=${encodeURIComponent(author.handle)}" class="font-bold text-sm text-white hover:text-substackOrange transition truncate">
                                         ${Layout.escapeHtml(author.display_name)}
                                     </a>
-                                    <span class="text-xs text-gray-500">•</span>
-                                    <span class="text-xs text-gray-400">@${Layout.escapeHtml(author.handle)}</span>
+                                    <span class="text-xs text-gray-500 flex-shrink-0">•</span>
+                                    <span class="text-xs text-gray-400 truncate">@${Layout.escapeHtml(author.handle)}</span>
                                 </div>
                                 <span class="text-[11px] text-gray-500">${Layout.formatDate(post.published_at || post.created_at)}</span>
                             </div>
                         </div>
 
-                        <div class="flex items-center space-x-2">
+                        <div class="flex items-center space-x-2 flex-shrink-0">
                             ${renderFollowButtonHtml(post.author_id)}
                             <div class="relative" data-menu-wrap>
                                 <button type="button" onclick="toggleActionMenu('${menuId}', this)" class="text-gray-400 hover:text-white px-2 py-1.5 rounded-lg hover:bg-cardBg transition" title="Tùy chọn">
@@ -1078,7 +1078,7 @@
                 ? `followed bg-substackOrange text-white border border-substackOrange ${extraClass}`
                 : `bg-cardBg hover:bg-borderDark border border-borderDark text-substackOrange ${extraClass}`;
             return `
-                <button type="button" data-follow-author="${Layout.escapeHtml(String(authorId))}" onclick="toggleFollowAuthor('${authorId}', this)" class="text-xs font-semibold px-3 py-1 rounded-full transition ${cls}">
+                <button type="button" data-follow-author="${Layout.escapeHtml(String(authorId))}" onclick="toggleFollowAuthor('${authorId}', this)" class="text-xs font-semibold px-3 py-1 rounded-full transition whitespace-nowrap flex-shrink-0 leading-none ${cls}">
                     ${Layout.escapeHtml(isFollowing ? tr('feed.following', {}, 'Đang theo dõi') : tr('feed.follow', {}, 'Theo dõi'))}
                 </button>
             `;
@@ -1449,33 +1449,62 @@
                     Layout.showToast(tr('profile.cannot_follow_self', {}, 'Bạn không thể tự theo dõi chính mình.'), 'warning');
                     return;
                 }
+                if (btn?.dataset.busy === '1') return;
+                if (btn) {
+                    btn.dataset.busy = '1';
+                    btn.disabled = true;
+                }
+
+                const row = btn?.closest('[data-suggested-row]');
+                const article = btn?.closest('article');
+                const domName =
+                    row?.querySelector('p.font-bold')?.textContent?.trim() ||
+                    article?.querySelector('a[href*="profile.html?handle="]')?.textContent?.trim() ||
+                    '';
+                const postAuthor = allFeedPosts.find((p) => String(p.author_id) === key)?.author;
+                const cachedAuthor = suggestedAuthorsCache.find((u) => String(u.id) === key);
+                const authorName = domName || postAuthor?.display_name || cachedAuthor?.display_name || postAuthor?.handle || cachedAuthor?.handle || '';
+
                 try {
                     const res = await window.FollowsApi.toggle(key);
-                    const isFollowing = !!res?.following;
+                    const isFollowing = Boolean(res?.following ?? res?.is_following ?? res?.data?.is_following);
                     followStatusMap.set(key, isFollowing);
                     applyFollowButtonsUI(key, isFollowing);
-                    Layout.showToast(res?.message || (isFollowing ? tr('profile.follow_success', {}, 'Đã theo dõi tác giả!') : tr('profile.unfollow_success', {}, 'Đã hủy theo dõi tác giả.')), 'success');
+
+                    try {
+                        Object.keys(sessionStorage)
+                            .filter((k) => k.startsWith('suggested_authors:'))
+                            .forEach((k) => sessionStorage.removeItem(k));
+                    } catch (_) {}
+
+                    const msg = isFollowing
+                        ? (authorName ? `Đã theo dõi ${authorName}.` : tr('profile.follow_success', {}, 'Đã theo dõi tác giả!'))
+                        : (authorName ? `Đã bỏ theo dõi ${authorName}.` : tr('profile.unfollow_success', {}, 'Đã hủy theo dõi tác giả.'));
+
+                    Layout.showToast(msg, 'success');
 
                     if (currentFeedMode === 'following' && !isFollowing) {
                         fetchHomeFeed(true);
                         return;
                     }
 
-                    if (isFollowing) {
-                        const row = btn?.closest('[data-suggested-row]');
-                        if (row) {
-                            setTimeout(() => {
-                                row.remove();
-                                renderRecommendedAuthors();
-                                const modal = document.getElementById('suggestedAuthorsModal');
-                                if (modal && !modal.classList.contains('hidden')) {
-                                    renderSuggestedModalRows(true);
-                                }
-                            }, 650);
-                        }
+                    if (isFollowing && row) {
+                        setTimeout(() => {
+                            row.remove();
+                            renderRecommendedAuthors();
+                            const modal = document.getElementById('suggestedAuthorsModal');
+                            if (modal && !modal.classList.contains('hidden')) {
+                                renderSuggestedModalRows(true);
+                            }
+                        }, 650);
                     }
                 } catch (err) {
                     Layout.showToast(err?.message || tr('profile.follow_error', {}, 'Không thể cập nhật theo dõi.'), 'error');
+                } finally {
+                    if (btn) {
+                        delete btn.dataset.busy;
+                        btn.disabled = false;
+                    }
                 }
             });
         }
@@ -1569,8 +1598,8 @@
                 }
                 const topThree = filtered.slice(0, 3);
                 container.innerHTML = topThree.map(u => `
-                    <div data-suggested-row class="flex items-center justify-between">
-                        <div class="flex items-center space-x-2.5 cursor-pointer truncate mr-2" onclick="window.location.href='profile.html?handle=${encodeURIComponent(u.handle)}'">
+                    <div data-suggested-row class="flex items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2.5 cursor-pointer min-w-0 flex-1" onclick="window.location.href='profile.html?handle=${encodeURIComponent(u.handle)}'">
                             ${Layout.renderAvatar({
                                 src: u.avatar_url,
                                 name: u.display_name,
@@ -1578,12 +1607,12 @@
                                 sizeClass: 'w-8 h-8',
                                 textClass: 'text-[11px]'
                             })}
-                            <div class="truncate">
+                            <div class="min-w-0 flex-1">
                                 <p class="text-xs font-bold text-white truncate hover:underline">${Layout.escapeHtml(u.display_name)}</p>
                                 <p class="text-[11px] text-gray-400 truncate">@${Layout.escapeHtml(u.handle)}</p>
                             </div>
                         </div>
-                        ${renderFollowButtonHtml(u.id, 'text-[11px] px-2.5')}
+                        ${renderFollowButtonHtml(u.id, 'text-[11px] px-2.5 py-1.5')}
                     </div>
                 `).join('');
                 scheduleFollowSync(topThree.map(u => u.id));
@@ -1605,8 +1634,8 @@
                 return;
             }
             container.innerHTML = authors.map(u => `
-                <div data-suggested-row class="flex items-center justify-between">
-                    <div class="flex items-center space-x-2.5 cursor-pointer truncate mr-2" onclick="window.location.href='profile.html?handle=${encodeURIComponent(u.handle)}'">
+                <div data-suggested-row class="flex items-center justify-between gap-2">
+                    <div class="flex items-center space-x-2.5 cursor-pointer min-w-0 flex-1" onclick="window.location.href='profile.html?handle=${encodeURIComponent(u.handle)}'">
                         ${Layout.renderAvatar({
                             src: u.avatar_url,
                             name: u.display_name,
@@ -1614,12 +1643,12 @@
                             sizeClass: 'w-8 h-8',
                             textClass: 'text-[11px]'
                         })}
-                        <div class="truncate">
+                        <div class="min-w-0 flex-1">
                             <p class="text-xs font-bold text-white truncate hover:underline">${Layout.escapeHtml(u.display_name)}</p>
                             <p class="text-[11px] text-gray-400 truncate">@${Layout.escapeHtml(u.handle)}</p>
                         </div>
                     </div>
-                    ${renderFollowButtonHtml(u.id, 'text-[11px] px-2.5')}
+                    ${renderFollowButtonHtml(u.id, 'text-[11px] px-2.5 py-1.5')}
                 </div>
             `).join('');
             scheduleFollowSync(authors.map(u => u.id));

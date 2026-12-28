@@ -39,7 +39,9 @@
             method: 'GET'
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        if (!res.ok || data?.success === false) {
+            throw new Error(data.message || `HTTP ${res.status}`);
+        }
         return data?.data || data;
     }
 
@@ -52,7 +54,9 @@
             method: 'GET'
         });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        if (!res.ok || data?.success === false) {
+            throw new Error(data.message || `HTTP ${res.status}`);
+        }
 
         const rows = Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []);
         for (const row of rows) {
@@ -80,16 +84,30 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' }
                 });
-                const data = await res.json().catch(() => ({}));
+                const payload = await res.json().catch(() => ({}));
 
                 if (res.status === 401 || res.status === 403) {
                     window.Layout?.openAuthModal?.();
-                    throw new Error(data.message || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.');
+                    throw new Error(payload.message || 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn.');
                 }
-                if (!res.ok) {
-                    throw new Error(data.message || `HTTP ${res.status}`);
+                if (!res.ok || payload?.success === false) {
+                    throw new Error(payload.message || `HTTP ${res.status}`);
                 }
-                return data?.data || data;
+
+                const stats = payload?.data && typeof payload.data === 'object' ? payload.data : {};
+                const following = Boolean(
+                    payload?.following ??
+                    stats?.is_following ??
+                    false
+                );
+
+                return {
+                    ...stats,
+                    following,
+                    is_following: following,
+                    message: payload?.message || '',
+                    data: stats
+                };
             } finally {
                 inFlightToggles.delete(key);
             }

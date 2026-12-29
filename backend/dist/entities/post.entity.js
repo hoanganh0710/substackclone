@@ -12,6 +12,24 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Post = void 0;
 const typeorm_1 = require("typeorm");
 let Post = class Post {
+    id;
+    author_id;
+    publication_id;
+    category_id;
+    language_id;
+    title;
+    slug;
+    original_language;
+    content;
+    thumbnail_url;
+    status;
+    reviewed_by;
+    reviewed_at;
+    reject_reason;
+    published_at;
+    views_count;
+    created_at;
+    updated_at;
 };
 exports.Post = Post;
 __decorate([
@@ -28,7 +46,7 @@ __decorate([
 ], Post.prototype, "publication_id", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'int', nullable: true }),
-    __metadata("design:type", Number)
+    __metadata("design:type", Object)
 ], Post.prototype, "category_id", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'int' }),
@@ -52,7 +70,7 @@ __decorate([
 ], Post.prototype, "content", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'longtext', nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], Post.prototype, "thumbnail_url", void 0);
 __decorate([
     (0, typeorm_1.Column)({
@@ -64,19 +82,19 @@ __decorate([
 ], Post.prototype, "status", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'bigint', nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], Post.prototype, "reviewed_by", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'timestamp', nullable: true }),
-    __metadata("design:type", Date)
+    __metadata("design:type", Object)
 ], Post.prototype, "reviewed_at", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 500, nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], Post.prototype, "reject_reason", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'timestamp', nullable: true }),
-    __metadata("design:type", Date)
+    __metadata("design:type", Object)
 ], Post.prototype, "published_at", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'bigint', unsigned: true, default: 0 }),

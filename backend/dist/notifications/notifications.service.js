@@ -13,6 +13,7 @@ exports.NotificationsService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("typeorm");
 let NotificationsService = class NotificationsService {
+    dataSource;
     constructor(dataSource) {
         this.dataSource = dataSource;
     }

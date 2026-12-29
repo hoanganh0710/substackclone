@@ -18,6 +18,8 @@ const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
 const user_entity_1 = require("../entities/user.entity");
 let UsersService = class UsersService {
+    userRepo;
+    dataSource;
     constructor(userRepo, dataSource) {
         this.userRepo = userRepo;
         this.dataSource = dataSource;

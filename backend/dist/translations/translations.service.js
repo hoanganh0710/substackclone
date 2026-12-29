@@ -19,6 +19,8 @@ const typeorm_2 = require("typeorm");
 const language_entity_1 = require("../entities/language.entity");
 const ui_translation_entity_1 = require("../entities/ui-translation.entity");
 let TranslationsService = class TranslationsService {
+    langRepo;
+    transRepo;
     constructor(langRepo, transRepo) {
         this.langRepo = langRepo;
         this.transRepo = transRepo;

@@ -19,11 +19,14 @@ const typeorm_2 = require("typeorm");
 const post_entity_1 = require("../entities/post.entity");
 const publications_service_1 = require("../publications/publications.service");
 let PostsService = class PostsService {
+    postRepo;
+    dataSource;
+    publicationsService;
+    viewColumnCache = null;
     constructor(postRepo, dataSource, publicationsService) {
         this.postRepo = postRepo;
         this.dataSource = dataSource;
         this.publicationsService = publicationsService;
-        this.viewColumnCache = null;
     }
     toSlug(input) {
         const base = (input || 'bai-viet')

@@ -15,11 +15,12 @@ const common_1 = require("@nestjs/common");
 const config_1 = require("@nestjs/config");
 const nodemailer = require("nodemailer");
 let MailService = MailService_1 = class MailService {
+    config;
+    logger = new common_1.Logger(MailService_1.name);
+    transporter = null;
+    smtpFrom = '';
     constructor(config) {
         this.config = config;
-        this.logger = new common_1.Logger(MailService_1.name);
-        this.transporter = null;
-        this.smtpFrom = '';
         const user = (this.config.get('SMTP_USER') || process.env.SMTP_USER || '').trim();
         const pass = (this.config.get('SMTP_PASS') || process.env.SMTP_PASS || '')
             .replace(/\s+/g, '')

@@ -13,6 +13,7 @@ exports.TagsController = void 0;
 const common_1 = require("@nestjs/common");
 const tags_service_1 = require("./tags.service");
 let TagsController = class TagsController {
+    tagsService;
     constructor(tagsService) {
         this.tagsService = tagsService;
     }

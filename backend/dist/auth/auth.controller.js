@@ -62,6 +62,7 @@ function clearRefreshCookie(res, req) {
     res.setHeader('Set-Cookie', buildCookieParts('', 0, secure));
 }
 let AuthController = class AuthController {
+    authService;
     constructor(authService) {
         this.authService = authService;
     }

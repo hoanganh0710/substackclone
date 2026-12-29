@@ -13,6 +13,7 @@ exports.BloggerRequestsService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("typeorm");
 let BloggerRequestsService = class BloggerRequestsService {
+    dataSource;
     constructor(dataSource) {
         this.dataSource = dataSource;
     }

@@ -10,7 +10,7 @@ export declare class InteractionsService {
             post_id: number;
             total: number;
             counts: Record<string, number>;
-            my_reaction: string;
+            my_reaction: string | null;
         };
     }>;
     togglePostReaction(postIdRaw: string, userIdRaw: number | null, rawType?: string): Promise<{
@@ -20,7 +20,7 @@ export declare class InteractionsService {
             post_id: number;
             total: number;
             counts: Record<string, number>;
-            my_reaction: string;
+            my_reaction: string | null;
         };
     }>;
     getPostComments(postIdRaw: string): Promise<{
@@ -42,6 +42,6 @@ export declare class InteractionsService {
                 handle: any;
                 avatar_url: any;
             };
-        };
+        } | null;
     }>;
 }

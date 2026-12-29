@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const publications_service_1 = require("./publications.service");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 let PublicationsController = class PublicationsController {
+    publicationsService;
     constructor(publicationsService) {
         this.publicationsService = publicationsService;
     }

@@ -20,6 +20,9 @@ const user_entity_1 = require("../entities/user.entity");
 const post_entity_1 = require("../entities/post.entity");
 const language_entity_1 = require("../entities/language.entity");
 let AdminService = class AdminService {
+    userRepo;
+    postRepo;
+    langRepo;
     constructor(userRepo, postRepo, langRepo) {
         this.userRepo = userRepo;
         this.postRepo = postRepo;

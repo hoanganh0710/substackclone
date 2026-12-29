@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const notifications_service_1 = require("./notifications.service");
 let NotificationsController = class NotificationsController {
+    notificationsService;
     constructor(notificationsService) {
         this.notificationsService = notificationsService;
     }

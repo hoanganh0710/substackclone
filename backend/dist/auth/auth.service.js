@@ -25,17 +25,22 @@ const refresh_token_entity_1 = require("../entities/refresh-token.entity");
 const mail_service_1 = require("./mail.service");
 const jwt_auth_guard_1 = require("./jwt-auth.guard");
 let AuthService = class AuthService {
+    userRepo;
+    roleRepo;
+    refreshRepo;
+    mailService;
+    jwtService;
+    pendingStore = new Map();
+    OTP_TTL_MS = 10 * 60 * 1000;
+    MAX_OTP_ATTEMPTS = 5;
+    ACCESS_TTL_SEC = 60 * 15;
+    REFRESH_TTL_SEC = 60 * 60 * 24 * 7;
     constructor(userRepo, roleRepo, refreshRepo, mailService, jwtService) {
         this.userRepo = userRepo;
         this.roleRepo = roleRepo;
         this.refreshRepo = refreshRepo;
         this.mailService = mailService;
         this.jwtService = jwtService;
-        this.pendingStore = new Map();
-        this.OTP_TTL_MS = 10 * 60 * 1000;
-        this.MAX_OTP_ATTEMPTS = 5;
-        this.ACCESS_TTL_SEC = 60 * 15;
-        this.REFRESH_TTL_SEC = 60 * 60 * 24 * 7;
     }
     generateOtp() {
         return String(crypto.randomInt(100000, 1000000));

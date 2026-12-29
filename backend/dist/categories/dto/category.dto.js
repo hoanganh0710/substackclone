@@ -12,6 +12,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UpdateCategoryDto = exports.CreateCategoryDto = void 0;
 const class_validator_1 = require("class-validator");
 class CreateCategoryDto {
+    name;
+    slug;
+    description;
+    is_active;
 }
 exports.CreateCategoryDto = CreateCategoryDto;
 __decorate([
@@ -39,6 +43,10 @@ __decorate([
     __metadata("design:type", Boolean)
 ], CreateCategoryDto.prototype, "is_active", void 0);
 class UpdateCategoryDto {
+    name;
+    slug;
+    description;
+    is_active;
 }
 exports.UpdateCategoryDto = UpdateCategoryDto;
 __decorate([

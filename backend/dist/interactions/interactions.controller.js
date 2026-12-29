@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const interactions_service_1 = require("./interactions.service");
 let InteractionsController = class InteractionsController {
+    interactionsService;
     constructor(interactionsService) {
         this.interactionsService = interactionsService;
     }

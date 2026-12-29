@@ -41,8 +41,8 @@ export declare class AuthController {
             handle: string;
             email: string;
             display_name: string;
-            bio: string;
-            avatar_url: string;
+            bio: string | null;
+            avatar_url: string | null;
             preferred_language: string;
             email_verified: boolean;
         };
@@ -67,8 +67,8 @@ export declare class AuthController {
             handle: string;
             email: string;
             display_name: string;
-            bio: string;
-            avatar_url: string;
+            bio: string | null;
+            avatar_url: string | null;
             preferred_language: string;
             email_verified: boolean;
         };
@@ -86,8 +86,8 @@ export declare class AuthController {
             handle: string;
             email: string;
             display_name: string;
-            bio: string;
-            avatar_url: string;
+            bio: string | null;
+            avatar_url: string | null;
             preferred_language: string;
             email_verified: boolean;
         };
@@ -108,8 +108,8 @@ export declare class AuthController {
             handle: string;
             email: string;
             display_name: string;
-            bio: string;
-            avatar_url: string;
+            bio: string | null;
+            avatar_url: string | null;
             preferred_language: string;
             email_verified: boolean;
         };
@@ -129,8 +129,8 @@ export declare class AuthController {
             handle: string;
             email: string;
             display_name: string;
-            bio: string;
-            avatar_url: string;
+            bio: string | null;
+            avatar_url: string | null;
             preferred_language: string;
             email_verified: boolean;
         };
@@ -151,8 +151,8 @@ export declare class AuthController {
             handle: string;
             email: string;
             display_name: string;
-            bio: string;
-            avatar_url: string;
+            bio: string | null;
+            avatar_url: string | null;
             preferred_language: string;
             email_verified: boolean;
         };

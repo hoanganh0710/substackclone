@@ -12,6 +12,11 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Language = void 0;
 const typeorm_1 = require("typeorm");
 let Language = class Language {
+    id;
+    code;
+    name;
+    is_default;
+    is_active;
 };
 exports.Language = Language;
 __decorate([

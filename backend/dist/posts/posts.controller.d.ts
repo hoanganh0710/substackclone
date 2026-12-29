@@ -14,7 +14,7 @@ export declare class PostsController {
     }>;
     getTrending(lang?: string, categoryIdsRaw?: string, limitRaw?: string, actor?: AuthenticatedActor | null): Promise<{
         success: boolean;
-        lang: string;
+        lang: string | null;
         strict_lang: boolean;
         data: (import("../entities/post.entity").Post & {
             author: {
@@ -22,7 +22,7 @@ export declare class PostsController {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -37,10 +37,10 @@ export declare class PostsController {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         } & {
-            thumbnail_url: string;
+            thumbnail_url: string | null | undefined;
             excerpt: string;
             content: string;
         })[];
@@ -55,7 +55,7 @@ export declare class PostsController {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -70,10 +70,10 @@ export declare class PostsController {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         } & {
-            thumbnail_url: string;
+            thumbnail_url: string | null | undefined;
             excerpt: string;
             content: string;
         })[];
@@ -82,7 +82,7 @@ export declare class PostsController {
         mode: "for_you" | "following" | "latest";
         page: number;
         limit: number;
-        lang: string;
+        lang: string | null;
         strict_lang: boolean;
         personalized: boolean;
         preferred_category_ids: number[];
@@ -104,7 +104,7 @@ export declare class PostsController {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         })[];
     }>;
@@ -116,7 +116,7 @@ export declare class PostsController {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -131,7 +131,7 @@ export declare class PostsController {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         })[];
     }>;
@@ -221,7 +221,7 @@ export declare class PostsController {
         data: {
             counts: Record<string, number>;
             total: number;
-            user_reaction: string;
+            user_reaction: string | null;
         };
     }>;
     toggleReaction(id: string, actor: AuthenticatedActor, body: {
@@ -231,7 +231,7 @@ export declare class PostsController {
         data: {
             counts: Record<string, number>;
             total: number;
-            user_reaction: string;
+            user_reaction: string | null;
         };
     }>;
     getComments(id: string): Promise<{
@@ -240,7 +240,7 @@ export declare class PostsController {
             id: string;
             post_id: string;
             user_id: string;
-            parent_id: string;
+            parent_id: string | null;
             content: any;
             created_at: any;
             author: {
@@ -261,7 +261,7 @@ export declare class PostsController {
             id: string;
             post_id: string;
             user_id: string;
-            parent_id: string;
+            parent_id: string | null;
             content: any;
             created_at: any;
             author: {
@@ -270,6 +270,6 @@ export declare class PostsController {
                 handle: any;
                 avatar_url: any;
             };
-        };
+        } | null;
     }>;
 }

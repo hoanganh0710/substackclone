@@ -14,6 +14,7 @@ const common_1 = require("@nestjs/common");
 const typeorm_1 = require("typeorm");
 const ALLOWED_REACTION_TYPES = ['like', 'love', 'insightful'];
 let InteractionsService = class InteractionsService {
+    dataSource;
     constructor(dataSource) {
         this.dataSource = dataSource;
     }

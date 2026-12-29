@@ -49,7 +49,7 @@ export declare class PostsService {
         actorUserId?: number | null;
     }): Promise<{
         success: boolean;
-        lang: string;
+        lang: string | null;
         strict_lang: boolean;
         data: (Post & {
             author: {
@@ -57,7 +57,7 @@ export declare class PostsService {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -72,10 +72,10 @@ export declare class PostsService {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         } & {
-            thumbnail_url: string;
+            thumbnail_url: string | null | undefined;
             excerpt: string;
             content: string;
         })[];
@@ -90,7 +90,7 @@ export declare class PostsService {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -105,10 +105,10 @@ export declare class PostsService {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         } & {
-            thumbnail_url: string;
+            thumbnail_url: string | null | undefined;
             excerpt: string;
             content: string;
         })[];
@@ -117,7 +117,7 @@ export declare class PostsService {
         mode: "for_you" | "following" | "latest";
         page: number;
         limit: number;
-        lang: string;
+        lang: string | null;
         strict_lang: boolean;
         personalized: boolean;
         preferred_category_ids: number[];
@@ -135,7 +135,7 @@ export declare class PostsService {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -150,10 +150,10 @@ export declare class PostsService {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         } & {
-            thumbnail_url: string;
+            thumbnail_url: string | null | undefined;
             excerpt: string;
             content: string;
         })[];
@@ -174,7 +174,7 @@ export declare class PostsService {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         })[];
     }>;
@@ -250,7 +250,7 @@ export declare class PostsService {
                 display_name: string;
                 handle: string;
                 avatar_url: string | null;
-            };
+            } | null;
         } & {
             tags: {
                 id: number;
@@ -265,7 +265,7 @@ export declare class PostsService {
                 views_count: number;
                 reactions_count: number;
                 comments_count: number;
-                user_reaction: string;
+                user_reaction: string | null;
             };
         })[];
     }>;
@@ -279,7 +279,7 @@ export declare class PostsService {
         data: {
             counts: Record<string, number>;
             total: number;
-            user_reaction: string;
+            user_reaction: string | null;
         };
     }>;
     togglePostReaction(postId: number, userId: number | null, type?: string): Promise<{
@@ -287,7 +287,7 @@ export declare class PostsService {
         data: {
             counts: Record<string, number>;
             total: number;
-            user_reaction: string;
+            user_reaction: string | null;
         };
     }>;
     getPostComments(postId: number): Promise<{
@@ -296,7 +296,7 @@ export declare class PostsService {
             id: string;
             post_id: string;
             user_id: string;
-            parent_id: string;
+            parent_id: string | null;
             content: any;
             created_at: any;
             author: {
@@ -314,7 +314,7 @@ export declare class PostsService {
             id: string;
             post_id: string;
             user_id: string;
-            parent_id: string;
+            parent_id: string | null;
             content: any;
             created_at: any;
             author: {
@@ -323,7 +323,7 @@ export declare class PostsService {
                 handle: any;
                 avatar_url: any;
             };
-        };
+        } | null;
     }>;
     createReport(reporterId: number | null, dto: {
         target_type: 'post' | 'comment' | 'note';

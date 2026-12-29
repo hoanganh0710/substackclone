@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const categories_service_1 = require("./categories.service");
 const category_dto_1 = require("./dto/category.dto");
 let CategoriesController = class CategoriesController {
+    categoriesService;
     constructor(categoriesService) {
         this.categoriesService = categoriesService;
     }

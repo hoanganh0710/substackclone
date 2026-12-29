@@ -12,6 +12,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.CreateNoteDto = void 0;
 const class_validator_1 = require("class-validator");
 class CreateNoteDto {
+    content;
+    image_url;
+    source_post;
 }
 exports.CreateNoteDto = CreateNoteDto;
 __decorate([

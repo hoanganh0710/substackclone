@@ -16,6 +16,7 @@ exports.ReportsController = void 0;
 const common_1 = require("@nestjs/common");
 const reports_service_1 = require("./reports.service");
 let ReportsController = class ReportsController {
+    reportsService;
     constructor(reportsService) {
         this.reportsService = reportsService;
     }
@@ -35,7 +36,7 @@ __decorate([
     __param(0, (0, common_1.Headers)('x-user-id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", void 0)
 ], ReportsController.prototype, "create", null);
 __decorate([
@@ -51,7 +52,7 @@ __decorate([
     __param(1, (0, common_1.Headers)('x-user-id')),
     __param(2, (0, common_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [String, String, Object]),
+    __metadata("design:paramtypes", [String, Object, Object]),
     __metadata("design:returntype", void 0)
 ], ReportsController.prototype, "handle", null);
 exports.ReportsController = ReportsController = __decorate([

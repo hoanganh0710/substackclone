@@ -81,6 +81,7 @@ function verifyAccessPayload(jwtService, token) {
     }
 }
 let JwtAuthGuard = class JwtAuthGuard {
+    jwtService;
     constructor(jwtService) {
         this.jwtService = jwtService;
     }
@@ -109,6 +110,7 @@ exports.JwtAuthGuard = JwtAuthGuard = __decorate([
     __metadata("design:paramtypes", [jwt_1.JwtService])
 ], JwtAuthGuard);
 let OptionalJwtAuthGuard = class OptionalJwtAuthGuard {
+    jwtService;
     constructor(jwtService) {
         this.jwtService = jwtService;
     }

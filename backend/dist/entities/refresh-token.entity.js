@@ -12,6 +12,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.RefreshToken = void 0;
 const typeorm_1 = require("typeorm");
 let RefreshToken = class RefreshToken {
+    id;
+    jti;
+    user_id;
+    token_hash;
+    expires_at;
+    revoked_at;
+    created_at;
 };
 exports.RefreshToken = RefreshToken;
 __decorate([
@@ -39,7 +46,7 @@ __decorate([
 ], RefreshToken.prototype, "expires_at", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'datetime', nullable: true, default: null }),
-    __metadata("design:type", Date)
+    __metadata("design:type", Object)
 ], RefreshToken.prototype, "revoked_at", void 0);
 __decorate([
     (0, typeorm_1.CreateDateColumn)({ type: 'datetime' }),

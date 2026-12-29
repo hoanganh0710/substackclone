@@ -12,6 +12,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UiTranslation = void 0;
 const typeorm_1 = require("typeorm");
 let UiTranslation = class UiTranslation {
+    id;
+    language_id;
+    translation_key;
+    translation_value;
 };
 exports.UiTranslation = UiTranslation;
 __decorate([

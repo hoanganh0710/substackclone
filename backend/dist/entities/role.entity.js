@@ -12,6 +12,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Role = void 0;
 const typeorm_1 = require("typeorm");
 let Role = class Role {
+    id;
+    code;
+    name;
+    description;
 };
 exports.Role = Role;
 __decorate([
@@ -28,7 +32,7 @@ __decorate([
 ], Role.prototype, "name", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text', nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], Role.prototype, "description", void 0);
 exports.Role = Role = __decorate([
     (0, typeorm_1.Entity)('roles')

@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const posts_service_1 = require("./posts.service");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 let PostsController = class PostsController {
+    postsService;
     constructor(postsService) {
         this.postsService = postsService;
     }

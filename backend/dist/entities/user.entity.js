@@ -12,6 +12,19 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.User = void 0;
 const typeorm_1 = require("typeorm");
 let User = class User {
+    id;
+    role_id;
+    handle;
+    email;
+    password_hash;
+    display_name;
+    bio;
+    avatar_url;
+    preferred_language;
+    banned_at;
+    ban_reason;
+    created_at;
+    updated_at;
 };
 exports.User = User;
 __decorate([
@@ -40,11 +53,11 @@ __decorate([
 ], User.prototype, "display_name", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text', nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], User.prototype, "bio", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text', nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], User.prototype, "avatar_url", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 35, default: 'vi' }),
@@ -52,11 +65,11 @@ __decorate([
 ], User.prototype, "preferred_language", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'datetime', nullable: true }),
-    __metadata("design:type", Date)
+    __metadata("design:type", Object)
 ], User.prototype, "banned_at", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text', nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], User.prototype, "ban_reason", void 0);
 __decorate([
     (0, typeorm_1.CreateDateColumn)(),

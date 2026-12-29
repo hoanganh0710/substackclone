@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const notes_service_1 = require("./notes.service");
 const create_note_dto_1 = require("./dto/create-note.dto");
 let NotesController = class NotesController {
+    notesService;
     constructor(notesService) {
         this.notesService = notesService;
     }

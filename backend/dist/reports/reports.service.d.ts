@@ -45,8 +45,8 @@ export declare class ReportsService {
         data: {
             report_id: number;
             status: "dismissed" | "resolved" | "reviewed";
-            action: string;
-            offender_id: number;
+            action: string | null;
+            offender_id: number | null;
             deleted_target: boolean;
             warned_user: boolean;
             banned_user: boolean;

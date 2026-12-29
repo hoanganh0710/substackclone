@@ -12,6 +12,14 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Notification = void 0;
 const typeorm_1 = require("typeorm");
 let Notification = class Notification {
+    id;
+    user_id;
+    actor_id;
+    type;
+    message;
+    target_url;
+    is_read;
+    created_at;
 };
 exports.Notification = Notification;
 __decorate([
@@ -25,7 +33,7 @@ __decorate([
 ], Notification.prototype, "user_id", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'int', nullable: true }),
-    __metadata("design:type", Number)
+    __metadata("design:type", Object)
 ], Notification.prototype, "actor_id", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 64 }),
@@ -37,7 +45,7 @@ __decorate([
 ], Notification.prototype, "message", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 255, nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], Notification.prototype, "target_url", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'boolean', default: false }),

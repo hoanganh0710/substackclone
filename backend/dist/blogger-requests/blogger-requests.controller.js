@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const blogger_requests_service_1 = require("./blogger-requests.service");
 let BloggerRequestsController = class BloggerRequestsController {
+    bloggerRequestsService;
     constructor(bloggerRequestsService) {
         this.bloggerRequestsService = bloggerRequestsService;
     }

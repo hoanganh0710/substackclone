@@ -12,6 +12,16 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PendingRegistration = void 0;
 const typeorm_1 = require("typeorm");
 let PendingRegistration = class PendingRegistration {
+    id;
+    email;
+    handle;
+    password_hash;
+    preferred_language;
+    otp_hash;
+    expires_at;
+    attempts;
+    created_at;
+    updated_at;
 };
 exports.PendingRegistration = PendingRegistration;
 __decorate([
@@ -24,7 +34,7 @@ __decorate([
 ], PendingRegistration.prototype, "email", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 30, nullable: true }),
-    __metadata("design:type", String)
+    __metadata("design:type", Object)
 ], PendingRegistration.prototype, "handle", void 0);
 __decorate([
     (0, typeorm_1.Column)({ type: 'text' }),

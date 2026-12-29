@@ -16,6 +16,7 @@ exports.TranslationsController = void 0;
 const common_1 = require("@nestjs/common");
 const translations_service_1 = require("./translations.service");
 let TranslationsController = class TranslationsController {
+    translationsService;
     constructor(translationsService) {
         this.translationsService = translationsService;
     }

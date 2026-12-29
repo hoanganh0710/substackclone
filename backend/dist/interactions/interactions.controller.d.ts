@@ -9,7 +9,7 @@ export declare class InteractionsController {
             post_id: number;
             total: number;
             counts: Record<string, number>;
-            my_reaction: string;
+            my_reaction: string | null;
         };
     }>;
     toggleReaction(postId: string, user: AuthenticatedActor, body: {
@@ -21,7 +21,7 @@ export declare class InteractionsController {
             post_id: number;
             total: number;
             counts: Record<string, number>;
-            my_reaction: string;
+            my_reaction: string | null;
         };
     }>;
     getComments(postId: string): Promise<{
@@ -46,6 +46,6 @@ export declare class InteractionsController {
                 handle: any;
                 avatar_url: any;
             };
-        };
+        } | null;
     }>;
 }

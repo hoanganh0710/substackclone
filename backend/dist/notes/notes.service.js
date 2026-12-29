@@ -13,6 +13,7 @@ exports.NotesService = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("typeorm");
 let NotesService = class NotesService {
+    dataSource;
     constructor(dataSource) {
         this.dataSource = dataSource;
     }

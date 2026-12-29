@@ -1,16 +1,44 @@
-import { isPlatformBrowser } from '@angular/common';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 
 const ALLOWED_TAGS = new Set([
-  'P', 'BR', 'STRONG', 'EM', 'U', 'H2', 'H3',
-  'UL', 'OL', 'LI', 'BLOCKQUOTE', 'A', 'IMG',
+  'P',
+  'BR',
+  'STRONG',
+  'EM',
+  'U',
+  'H2',
+  'H3',
+  'UL',
+  'OL',
+  'LI',
+  'BLOCKQUOTE',
+  'A',
+  'IMG',
 ]);
 
 const DROP_TAGS = new Set([
-  'SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'META',
-  'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'OPTION',
-  'SVG', 'MATH', 'VIDEO', 'AUDIO', 'SOURCE', 'TRACK', 'CANVAS', 'NOSCRIPT',
+  'SCRIPT',
+  'STYLE',
+  'IFRAME',
+  'OBJECT',
+  'EMBED',
+  'LINK',
+  'META',
+  'FORM',
+  'INPUT',
+  'BUTTON',
+  'TEXTAREA',
+  'SELECT',
+  'OPTION',
+  'SVG',
+  'MATH',
+  'VIDEO',
+  'AUDIO',
+  'SOURCE',
+  'TRACK',
+  'CANVAS',
+  'NOSCRIPT',
 ]);
 
 const NORMALIZE_TAGS: Record<string, string> = {
@@ -25,10 +53,10 @@ const NORMALIZE_TAGS: Record<string, string> = {
 
 @Injectable({ providedIn: 'root' })
 export class SanitizeService {
-  private readonly sanitizer = inject(DomSanitizer);
   private readonly platformId = inject(PLATFORM_ID);
+  private readonly document = inject(DOCUMENT);
 
-  private get isBrowser(): boolean {
+  private isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);
   }
 
@@ -37,7 +65,7 @@ export class SanitizeService {
     const value = String(url).trim();
     if (!value || /[\u0000-\u0020]/.test(value)) return false;
     try {
-      const base = this.isBrowser ? window.location.href : 'https://mikhangduong.id.vn';
+      const base = this.isBrowser() ? window.location.href : 'http://localhost/';
       const parsed = new URL(value, base);
       return parsed.protocol === 'http:' || parsed.protocol === 'https:';
     } catch {
@@ -75,7 +103,8 @@ export class SanitizeService {
         if (!this.isSafeImageSrc(src)) continue;
         const img = doc.createElement('img');
         img.setAttribute('src', src.trim());
-        img.setAttribute('alt', (elNode.getAttribute('alt') || '').trim().slice(0, 300));
+        const alt = (elNode.getAttribute('alt') || '').trim().slice(0, 300);
+        img.setAttribute('alt', alt);
         img.setAttribute('loading', 'lazy');
         targetParent.appendChild(img);
         continue;
@@ -101,40 +130,36 @@ export class SanitizeService {
         continue;
       }
 
-      const cleanEl = doc.createElement(tag.toLowerCase());
-      this.cleanInto(elNode, cleanEl, doc);
-      if (tag !== 'IMG' && !cleanEl.textContent?.trim() && !cleanEl.querySelector('img')) {
+      const outEl = doc.createElement(tag.toLowerCase());
+      this.cleanInto(elNode, outEl, doc);
+      if (
+        tag !== 'BR' &&
+        tag !== 'IMG' &&
+        !(outEl.textContent || '').trim() &&
+        !outEl.querySelector('img')
+      ) {
         continue;
       }
-      targetParent.appendChild(cleanEl);
+      targetParent.appendChild(outEl);
     }
-  }
-
-  private fallbackStripHtml(raw: string): string {
-    return raw
-      .replace(/<(script|style|iframe|object|embed|svg|math)[^>]*>[\s\S]*?<\/\1>/gi, '')
-      .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-      .replace(/(href|src)\s*=\s*(['"])\s*javascript:[\s\S]*?\2/gi, '$1="#"');
   }
 
   html(input: string | null | undefined): string {
     if (input === null || input === undefined || input === '') return '';
     const raw = String(input);
-
-    if (!this.isBrowser || typeof DOMParser === 'undefined') {
-      return this.fallbackStripHtml(raw);
+    if (!this.isBrowser() || typeof DOMParser === 'undefined') {
+      return raw.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '');
     }
-
-    const parser = new DOMParser();
-    const parsed = parser.parseFromString(`<body>${raw}</body>`, 'text/html');
-    const doc = document.implementation.createHTMLDocument('');
-    const container = doc.createElement('div');
-    this.cleanInto(parsed.body, container, doc);
-    return container.innerHTML;
-  }
-
-  trustHtml(input: string | null | undefined): SafeHtml {
-    return this.sanitizer.bypassSecurityTrustHtml(this.html(input));
+    try {
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(`<body>${raw}</body>`, 'text/html');
+      const doc = this.document.implementation.createHTMLDocument('');
+      const container = doc.createElement('div');
+      this.cleanInto(parsed.body, container, doc);
+      return container.innerHTML;
+    } catch {
+      return raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
   }
 
   text(input: string | null | undefined): string {
@@ -142,17 +167,19 @@ export class SanitizeService {
     const spaced = String(input)
       .replace(/<br\s*\/?>/gi, ' ')
       .replace(/<\/(p|h2|h3|li|blockquote|ul|ol)>/gi, ' ');
-    const cleaned = this.html(spaced);
-    if (!cleaned) return '';
-
-    if (!this.isBrowser || typeof DOMParser === 'undefined') {
-      return cleaned.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const clean = this.html(spaced);
+    if (!clean) return '';
+    if (!this.isBrowser()) {
+      return clean.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
     }
-
-    const doc = document.implementation.createHTMLDocument('');
-    const div = doc.createElement('div');
-    div.innerHTML = cleaned;
-    return (div.textContent || '').replace(/\s+/g, ' ').trim();
+    try {
+      const doc = this.document.implementation.createHTMLDocument('');
+      const div = doc.createElement('div');
+      div.innerHTML = clean;
+      return (div.textContent || '').replace(/\s+/g, ' ').trim();
+    } catch {
+      return clean.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+    }
   }
 
   isEmpty(input: string | null | undefined): boolean {

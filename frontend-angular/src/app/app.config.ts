@@ -1,20 +1,13 @@
-import { ApplicationConfig } from '@angular/core';
-import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
-import { provideClientHydration } from '@angular/platform-browser';
+import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
-import { apiFallbackInterceptor } from './core/api-fallback.interceptor';
+import { authInterceptor } from './core/auth.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideClientHydration(),
-    provideHttpClient(
-      withFetch(),
-      withInterceptors([
-        apiFallbackInterceptor,
-        // giữ authInterceptor của bạn ở đây nếu đã có
-      ])
-    ),
+    provideHttpClient(withInterceptors([authInterceptor])),
   ],
 };

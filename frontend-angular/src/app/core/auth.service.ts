@@ -24,6 +24,14 @@ export interface AuthSessionPayload {
   user: AuthUser;
 }
 
+export interface AuthLoginResponse {
+  success?: boolean;
+  token?: string;
+  refreshToken?: string;
+  user?: AuthUser;
+  message?: string;
+}
+
 const TOKEN_KEY = 'auth_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
 const USER_KEY = 'auth_user';
@@ -42,13 +50,24 @@ const LEGACY_KEYS = [
 export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
+  private readonly apiOrigin = this.resolveApiOrigin();
 
   readonly token = signal<string>(this.readToken());
   readonly user = signal<AuthUser | null>(this.readStoredUser());
+  readonly currentUser = this.user;
   readonly isLoggedIn = computed(() => Boolean(this.token() && this.user()));
+  readonly isAuthenticated = this.isLoggedIn;
 
   private refreshInFlight: Promise<string | null> | null = null;
+
+  private resolveApiOrigin(): string {
+    const env = environment as { apiOrigin?: string; apiBaseUrl?: string };
+    const raw =
+      (env.apiOrigin || '').trim() ||
+      (env.apiBaseUrl || '').replace(/\/api\/?$/, '').trim() ||
+      'http://localhost:3000';
+    return raw.replace(/\/+$/, '');
+  }
 
   private get isBrowser(): boolean {
     return isPlatformBrowser(this.platformId);
@@ -61,7 +80,12 @@ export class AuthService {
         localStorage.removeItem(k);
       }
       const raw = (localStorage.getItem(TOKEN_KEY) || '').trim();
-      if (raw && (raw.startsWith('token-') || raw.startsWith('session-') || raw.split('.').length !== 3)) {
+      if (
+        raw &&
+        (raw.startsWith('token-') ||
+          raw.startsWith('session-') ||
+          raw.split('.').length !== 3)
+      ) {
         localStorage.removeItem(TOKEN_KEY);
       }
     } catch {
@@ -178,6 +202,44 @@ export class AuthService {
     }
     this.token.set('');
     this.user.set(null);
+  }
+
+  async login(email: string, password: string): Promise<AuthLoginResponse> {
+    const res = await firstValueFrom(
+      this.http.post<AuthLoginResponse>(
+        `${this.apiOrigin}/api/auth/login`,
+        { email, password },
+        { withCredentials: true },
+      ),
+    );
+    const nextToken = (res?.token || '').trim();
+    if (nextToken && res?.user) {
+      this.setSession({
+        token: nextToken,
+        refreshToken: res.refreshToken,
+        user: res.user,
+      });
+    }
+    return res;
+  }
+
+  async fetchMe(): Promise<AuthUser | null> {
+    if (!this.isBrowser || !this.getToken()) return null;
+    const res = await firstValueFrom(
+      this.http.get<{ success?: boolean; data?: AuthUser }>(
+        `${this.apiOrigin}/api/auth/me`,
+      ),
+    );
+    const profile = res?.data ?? null;
+    const activeToken = this.getToken();
+    if (profile && activeToken) {
+      this.setSession({
+        token: activeToken,
+        refreshToken: this.getRefreshToken() || undefined,
+        user: profile,
+      });
+    }
+    return profile;
   }
 
   async refreshAccessToken(): Promise<string | null> {

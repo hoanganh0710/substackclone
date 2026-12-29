@@ -20,12 +20,12 @@ let NotificationsController = class NotificationsController {
     constructor(notificationsService) {
         this.notificationsService = notificationsService;
     }
-    list(req, headerUserId, _lang) {
-        const userId = req?.user?.id ?? req?.user?.sub ?? headerUserId;
-        return this.notificationsService.getNotifications(userId);
+    list(req, headerUserId, lang) {
+        const userId = req?.user?.id ?? req?.user?.sub ?? req?.user?.userId ?? headerUserId;
+        return this.notificationsService.getNotifications(userId, lang);
     }
     markAllRead(req, headerUserId) {
-        const userId = req?.user?.id ?? req?.user?.sub ?? headerUserId;
+        const userId = req?.user?.id ?? req?.user?.sub ?? req?.user?.userId ?? headerUserId;
         return this.notificationsService.markAllRead(userId);
     }
 };
@@ -50,7 +50,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], NotificationsController.prototype, "markAllRead", null);
 exports.NotificationsController = NotificationsController = __decorate([
-    (0, common_1.Controller)('api/notifications'),
+    (0, common_1.Controller)('notifications'),
     __metadata("design:paramtypes", [notifications_service_1.NotificationsService])
 ], NotificationsController);
 //# sourceMappingURL=notifications.controller.js.map

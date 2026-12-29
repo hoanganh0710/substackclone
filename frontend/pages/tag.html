@@ -35,7 +35,6 @@
         <main class="flex-1 min-w-0 px-4 sm:px-8 py-6 max-w-5xl w-full space-y-6">
             <div id="tagHeaderBox" class="bg-sidebarBg border border-borderDark rounded-2xl p-6 shadow-sm"></div>
 
-            <!-- Chọn lĩnh vực (Categories) cho bảng xếp hạng Trending -->
             <div class="space-y-2">
                 <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5" data-i18n="home.categories_label">
                     <i class="fa-solid fa-layer-group text-substackOrange"></i> Lĩnh vực (Categories):
@@ -235,6 +234,8 @@
                 fetchFirstOkJson([`${API_BASE}/api/categories`, `${API_BASE}/categories`]),
                 fetchFirstOkJson([`${API_BASE}/api/tags`, `${API_BASE}/tags`]),
                 fetchFirstOkJson([
+                    `${API_BASE}/api/posts/trending?lang=${encodeURIComponent(lang)}&strict_lang=1`,
+                    `${API_BASE}/api/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`,
                     `${API_BASE}/posts/trending?lang=${encodeURIComponent(lang)}&strict_lang=1`,
                     `${API_BASE}/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`
                 ])

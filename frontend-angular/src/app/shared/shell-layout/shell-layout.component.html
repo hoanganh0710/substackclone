@@ -1,0 +1,323 @@
+<div class="min-h-screen bg-darkBg text-gray-200 flex flex-col pb-16 md:pb-0">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 bg-[#141414]/95 backdrop-blur border-b border-borderDark">
+    <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <a routerLink="/" class="flex items-center gap-2 flex-shrink-0">
+          <span class="w-8 h-8 rounded-lg bg-substackOrange text-white flex items-center justify-center font-black text-sm shadow">
+            <i class="fa-solid fa-book-bookmark text-xs"></i>
+          </span>
+          <span class="font-extrabold text-white tracking-tight hidden sm:inline">Substack</span>
+        </a>
+
+        <button
+          type="button"
+          (click)="toggleLang()"
+          class="px-2.5 py-1 rounded-lg bg-cardBg hover:bg-borderDark border border-borderDark text-[11px] font-semibold text-gray-200 transition flex-shrink-0 flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-globe text-substackOrange"></i>
+          <span>{{ lang === 'vi' ? 'VI (Tiếng Việt)' : 'EN (English)' }}</span>
+        </button>
+      </div>
+
+      <div class="flex-1 max-w-md hidden md:block">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+          <input
+            type="text"
+            [ngModel]="searchQuery"
+            (ngModelChange)="onSearchInput($event)"
+            [placeholder]="lang === 'en' ? 'Search posts, authors, tags...' : 'Tìm kiếm bài viết, tác giả, thẻ...'"
+            class="w-full bg-sidebarBg border border-borderDark focus:border-substackOrange rounded-full pl-9 pr-4 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none transition"
+          />
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 flex-shrink-0 relative">
+        @if (currentUser) {
+          <button
+            type="button"
+            (click)="toggleNotifications()"
+            class="relative w-9 h-9 rounded-full bg-cardBg hover:bg-borderDark border border-borderDark flex items-center justify-center text-gray-200 transition"
+            [attr.aria-label]="lang === 'en' ? 'Notifications' : 'Thông báo'"
+          >
+            <i class="fa-regular fa-bell text-sm"></i>
+            @if (unreadCount > 0) {
+              <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-substackOrange text-white text-[10px] font-bold flex items-center justify-center">
+                {{ unreadCount > 99 ? '99+' : unreadCount }}
+              </span>
+            }
+          </button>
+
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-cardBg border border-borderDark">
+            <img
+              [src]="currentUser.avatar_url || avatarFallback(currentUser.display_name || currentUser.handle)"
+              alt=""
+              class="w-6 h-6 rounded-full object-cover bg-darkBg"
+            />
+            <span class="text-xs font-semibold text-white max-w-[110px] truncate">
+              {{ currentUser.display_name || currentUser.handle }}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            (click)="logout.emit()"
+            class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-gray-400 hover:text-rose-400 hover:bg-cardBg transition hidden sm:inline-flex"
+          >
+            {{ lang === 'en' ? 'Logout' : 'Đăng xuất' }}
+          </button>
+
+          <!-- Popover neo gọn góc phải, tách cột ngày giờ -->
+          @if (notificationsOpen()) {
+            <div class="fixed inset-0 z-40" (click)="toggleNotifications()"></div>
+            <div
+              class="fixed right-5 top-14 z-50 w-[350px] max-w-[90vw] max-h-[68vh] bg-[#202124] border border-[#35373b] rounded-2xl notif-popover flex flex-col overflow-hidden"
+              (click)="$event.stopPropagation()"
+            >
+              <div class="px-4 py-3 border-b border-[#35373b] flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-bold text-white">
+                    {{ lang === 'en' ? 'Notifications' : 'Thông báo' }}
+                  </h3>
+                  @if (unreadCount > 0) {
+                    <span class="px-2 py-0.5 rounded-full bg-substackOrange/20 text-substackOrange text-[10px] font-bold">
+                      {{ unreadCount }}
+                    </span>
+                  }
+                </div>
+                <button
+                  type="button"
+                  (click)="markAllNotificationsRead.emit()"
+                  class="text-[11px] text-sky-400 hover:underline font-semibold whitespace-nowrap"
+                >
+                  {{ lang === 'en' ? 'Mark all as read' : 'Đọc tất cả' }}
+                </button>
+              </div>
+
+              <div class="px-4 pt-2 border-b border-[#35373b] flex gap-2 text-xs font-semibold">
+                <button
+                  type="button"
+                  (click)="setNotifFilter('all')"
+                  class="px-3 py-1 rounded-full mb-2 transition"
+                  [class]="notifFilter() === 'all' ? 'bg-sky-500/20 text-sky-400' : 'text-gray-400 hover:bg-[#303236] hover:text-white'"
+                >
+                  {{ lang === 'en' ? 'All' : 'Tất cả' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="setNotifFilter('unread')"
+                  class="px-3 py-1 rounded-full mb-2 transition"
+                  [class]="notifFilter() === 'unread' ? 'bg-sky-500/20 text-sky-400' : 'text-gray-400 hover:bg-[#303236] hover:text-white'"
+                >
+                  {{ lang === 'en' ? 'Unread' : 'Chưa đọc' }}
+                </button>
+              </div>
+
+              <div class="flex-1 overflow-y-auto divide-y divide-[#2d2f33]">
+                @for (item of visibleNotifications; track item.id) {
+                  <div class="px-4 py-3 flex items-start gap-3 hover:bg-[#2a2c30] transition" [class.bg-sky-500/5]="isUnread(item)">
+                    <img
+                      [src]="item.actor_avatar_url || avatarFallback(item.actor_name || item.actor_handle)"
+                      alt=""
+                      class="w-9 h-9 rounded-full object-cover border border-[#3a3c42] flex-shrink-0 mt-0.5"
+                    />
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <p class="text-xs text-gray-100 leading-snug line-clamp-2">
+                        {{ formatNotificationText(item) }}
+                      </p>
+                      @if (item.created_at) {
+                        <p class="text-[11px] text-sky-400/90 whitespace-nowrap">{{ item.created_at }}</p>
+                      }
+                    </div>
+                    @if (isUnread(item)) {
+                      <span class="w-2 h-2 rounded-full bg-sky-400 flex-shrink-0 mt-2"></span>
+                    }
+                  </div>
+                } @empty {
+                  <div class="p-8 text-center text-xs text-gray-400">
+                    {{ lang === 'en' ? 'No notifications here.' : 'Không có thông báo nào.' }}
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        } @else {
+          <button
+            type="button"
+            (click)="openAuth.emit()"
+            class="px-4 py-1.5 rounded-full bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold transition"
+          >
+            {{ lang === 'en' ? 'Sign in' : 'Đăng nhập' }}
+          </button>
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- 3-Column Body -->
+  <div class="flex-1 w-full max-w-7xl mx-auto flex min-w-0">
+    <!-- Left Sidebar -->
+    <aside class="hidden md:flex md:flex-col w-60 flex-shrink-0 px-3 py-5 border-r border-borderDark/70 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto bg-[#151515]">
+      <nav class="space-y-1 text-sm">
+        <a routerLink="/" routerLinkActive="bg-cardBg text-white font-semibold" [routerLinkActiveOptions]="{ exact: true }"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-cardBg hover:text-white transition">
+          <i class="fa-solid fa-house w-4 text-center"></i>
+          <span>{{ lang === 'en' ? 'Home' : 'Trang chủ' }}</span>
+        </a>
+        <a routerLink="/search" routerLinkActive="bg-cardBg text-white font-semibold"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-cardBg hover:text-white transition">
+          <i class="fa-solid fa-magnifying-glass w-4 text-center"></i>
+          <span>{{ lang === 'en' ? 'Explore & Search' : 'Khám phá & Tìm kiếm' }}</span>
+        </a>
+        <a routerLink="/publications" routerLinkActive="bg-cardBg text-white font-semibold"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-cardBg hover:text-white transition">
+          <i class="fa-solid fa-layer-group w-4 text-center"></i>
+          <span>{{ lang === 'en' ? 'Publications' : 'Kênh xuất bản' }}</span>
+        </a>
+        <a routerLink="/tag/trending" routerLinkActive="bg-cardBg text-white font-semibold"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-cardBg hover:text-white transition">
+          <i class="fa-solid fa-hashtag w-4 text-center"></i>
+          <span>{{ lang === 'en' ? 'Trending Topics' : 'Chủ đề nổi bật' }}</span>
+        </a>
+        <a routerLink="/profile" routerLinkActive="bg-cardBg text-white font-semibold"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-gray-300 hover:bg-cardBg hover:text-white transition">
+          <i class="fa-regular fa-user w-4 text-center"></i>
+          <span>{{ lang === 'en' ? 'Profile' : 'Hồ sơ cá nhân' }}</span>
+        </a>
+      </nav>
+
+      @if (currentUser) {
+        <div class="mt-6 pt-5 border-t border-borderDark space-y-1.5">
+          <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-gray-500">
+            {{ lang === 'en' ? 'Author' : 'Tác giả' }}
+          </p>
+          <a routerLink="/my-posts" routerLinkActive="bg-cardBg text-white font-semibold"
+             class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-gray-300 hover:bg-cardBg hover:text-white transition">
+            <i class="fa-regular fa-file-lines w-4 text-center"></i>
+            <span>{{ lang === 'en' ? 'My Posts' : 'Bài viết của tôi' }}</span>
+          </a>
+          <a routerLink="/my-notes" routerLinkActive="bg-cardBg text-white font-semibold"
+             class="flex items-center gap-3 px-3 py-2 rounded-xl text-xs text-gray-300 hover:bg-cardBg hover:text-white transition">
+            <i class="fa-regular fa-note-sticky w-4 text-center"></i>
+            <span>{{ lang === 'en' ? 'My Notes' : 'Ghi chú của tôi' }}</span>
+          </a>
+          <button
+            type="button"
+            (click)="createPost.emit()"
+            class="mt-3 w-full py-2.5 px-4 rounded-xl bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-bold transition shadow flex items-center justify-center gap-2"
+          >
+            <i class="fa-solid fa-pen-nib"></i>
+            <span>{{ lang === 'en' ? 'Create post' : 'Viết bài mới' }}</span>
+          </button>
+        </div>
+      }
+    </aside>
+
+    <!-- Center Feed -->
+    <main class="flex-1 min-w-0 px-4 sm:px-6 py-5">
+      <ng-content></ng-content>
+    </main>
+
+    <!-- Right Rail -->
+    @if (showRightRail) {
+      <aside class="hidden lg:flex lg:flex-col w-80 flex-shrink-0 px-4 py-5 border-l border-borderDark/70 space-y-5 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-500 text-xs"></i>
+          <input
+            type="text"
+            [ngModel]="railSearch()"
+            (ngModelChange)="onSearchInput($event)"
+            [placeholder]="lang === 'en' ? 'Search posts...' : 'Tìm bài viết...'"
+            class="w-full bg-sidebarBg border border-borderDark focus:border-substackOrange rounded-full pl-9 pr-3.5 py-2 text-xs text-white placeholder-gray-500 focus:outline-none transition"
+          />
+        </div>
+
+        <section class="feed-card p-4 space-y-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200 flex items-center gap-1.5">
+            <i class="fa-solid fa-fire text-substackOrange"></i>
+            <span>{{ lang === 'en' ? 'Most read' : 'Đọc nhiều nhất' }}</span>
+          </h2>
+          <div class="space-y-3">
+            @for (item of trendingPosts.slice(0, 4); track item.id; let i = $index) {
+              <a [routerLink]="['/post', item.slug]" class="flex items-start gap-3 group">
+                <span class="text-xs font-extrabold text-gray-500 tabular-nums pt-0.5">
+                  {{ (i + 1) < 10 ? '0' + (i + 1) : (i + 1) }}
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-semibold text-gray-200 group-hover:text-substackOrange transition line-clamp-2 leading-snug">
+                    {{ item.title }}
+                  </p>
+                  @if (item.views_count && item.views_count > 0) {
+                    <p class="text-[11px] text-gray-500 mt-0.5 tabular-nums whitespace-nowrap">{{ item.views_count }} views</p>
+                  }
+                </div>
+              </a>
+            } @empty {
+              <p class="text-xs text-gray-500">{{ lang === 'en' ? 'No trending posts yet.' : 'Chưa có dữ liệu.' }}</p>
+            }
+          </div>
+        </section>
+
+        <section class="feed-card p-4 space-y-3">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-200">
+            {{ lang === 'en' ? 'Suggested authors' : 'Tác giả đề xuất' }}
+          </h2>
+          <div class="space-y-3">
+            @for (author of filteredSuggestedAuthors.slice(0, 5); track author.id) {
+              <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img
+                    [src]="author.avatar_url || avatarFallback(author.display_name || author.handle)"
+                    alt=""
+                    class="w-8 h-8 rounded-full object-cover border border-borderDark bg-darkBg flex-shrink-0"
+                  />
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-white truncate">{{ author.display_name }}</p>
+                    <p class="text-[11px] text-gray-400 truncate">@{{ author.handle }}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  (click)="toggleFollowAuthor.emit(author)"
+                  class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition flex-shrink-0"
+                  [class]="author.is_following
+                    ? 'bg-cardBg border border-borderDark text-gray-300'
+                    : 'bg-substackOrange/15 text-substackOrange hover:bg-substackOrange hover:text-white'"
+                >
+                  {{ author.is_following
+                    ? (lang === 'en' ? 'Following' : 'Đang theo dõi')
+                    : (lang === 'en' ? 'Follow' : 'Theo dõi') }}
+                </button>
+              </div>
+            } @empty {
+              <p class="text-xs text-gray-500">
+                {{ lang === 'en' ? 'No more new authors to suggest.' : 'Không có gợi ý tác giả mới.' }}
+              </p>
+            }
+          </div>
+        </section>
+      </aside>
+    }
+  </div>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-sidebarBg/95 backdrop-blur border-t border-borderDark flex items-center justify-around h-14 text-[11px]">
+    <a routerLink="/" class="flex flex-col items-center gap-0.5 text-gray-300 hover:text-substackOrange">
+      <i class="fa-solid fa-house"></i>
+      <span>{{ lang === 'en' ? 'Home' : 'Trang chủ' }}</span>
+    </a>
+    <a routerLink="/search" class="flex flex-col items-center gap-0.5 text-gray-300 hover:text-substackOrange">
+      <i class="fa-solid fa-magnifying-glass"></i>
+      <span>{{ lang === 'en' ? 'Explore' : 'Khám phá' }}</span>
+    </a>
+    <a routerLink="/publications" class="flex flex-col items-center gap-0.5 text-gray-300 hover:text-substackOrange">
+      <i class="fa-solid fa-layer-group"></i>
+      <span>{{ lang === 'en' ? 'Channels' : 'Kênh' }}</span>
+    </a>
+    <a routerLink="/profile" class="flex flex-col items-center gap-0.5 text-gray-300 hover:text-substackOrange">
+      <i class="fa-regular fa-user"></i>
+      <span>{{ lang === 'en' ? 'Profile' : 'Hồ sơ' }}</span>
+    </a>
+  </nav>
+</div>

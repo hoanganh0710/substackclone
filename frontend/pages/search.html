@@ -45,7 +45,6 @@
                     <button type="button" onclick="executeSearch()" class="absolute right-2 top-2 bg-substackOrange hover:bg-substackOrangeHover text-white px-4 py-1.5 rounded-xl text-xs font-semibold transition shadow" data-i18n="common.search">Tìm kiếm</button>
                 </div>
 
-                <!-- Lọc chính theo TAGS -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5" data-i18n="search.tags_label">
@@ -275,7 +274,10 @@
             const [cats, tags, posts] = await Promise.all([
                 fetchFirstOkJson([`${API_BASE}/api/categories`, `${API_BASE}/categories`]),
                 fetchFirstOkJson([`${API_BASE}/api/tags`, `${API_BASE}/tags`]),
-                fetchFirstOkJson([`${API_BASE}/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`])
+                fetchFirstOkJson([
+                    `${API_BASE}/api/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`,
+                    `${API_BASE}/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`
+                ])
             ]);
 
             if (Array.isArray(cats)) allCategories = cats;

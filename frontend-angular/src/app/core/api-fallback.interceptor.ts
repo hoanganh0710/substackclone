@@ -8,26 +8,28 @@ function isRetryableNetworkOrGatewayError(err: unknown): boolean {
 }
 
 export const apiFallbackInterceptor: HttpInterceptorFn = (req, next) => {
-  const candidates = getApiOriginCandidates();
+  const candidates: string[] = getApiOriginCandidates();
   if (candidates.length < 2) {
     return next(req);
   }
 
   const primary = candidates[0];
-  const fallback = candidates.find((c) => c !== primary);
+  const fallback = candidates.find((candidate: string) => candidate !== primary);
   if (!fallback) {
     return next(req);
   }
 
-  const isApiCall =
-    req.url.startsWith(primary) ||
-    req.url.startsWith(DOMAIN_API_ORIGIN);
+  const domainOrigin = String(DOMAIN_API_ORIGIN || '');
+  const matchedOrigin = req.url.startsWith(primary)
+    ? primary
+    : domainOrigin && req.url.startsWith(domainOrigin)
+      ? domainOrigin
+      : null;
 
-  if (!isApiCall) {
+  if (!matchedOrigin) {
     return next(req);
   }
 
-  const matchedOrigin = req.url.startsWith(primary) ? primary : DOMAIN_API_ORIGIN;
   const fallbackUrl = `${fallback}${req.url.slice(matchedOrigin.length)}`;
 
   return next(req).pipe(
@@ -38,6 +40,6 @@ export const apiFallbackInterceptor: HttpInterceptorFn = (req, next) => {
 
       const retriedReq = req.clone({ url: fallbackUrl });
       return next(retriedReq);
-    })
+    }),
   );
 };

@@ -1,21 +1,19 @@
 import { isPlatformBrowser } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
 import { Injectable, PLATFORM_ID, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
-import { environment } from '../../environments/environment';
+import { API_ORIGIN } from './api-origin.token';
 
-export interface PostViewable {
-  id?: number | string;
-  views_count?: number | string | null;
-  view_count?: number | string | null;
-  views?: number | string | null;
-  viewsCount?: number | string | null;
-  viewCount?: number | string | null;
-  total_views?: number | string | null;
+export interface ViewablePost {
+  id?: string | number;
+  views_count?: number | string;
+  view_count?: number | string;
+  views?: number | string;
+  viewsCount?: number | string;
+  viewCount?: number | string;
+  total_views?: number | string;
   stats?: {
-    views_count?: number | string | null;
-    view_count?: number | string | null;
-    views?: number | string | null;
+    views_count?: number | string;
+    view_count?: number | string;
+    views?: number | string;
   };
   [key: string]: unknown;
 }
@@ -31,85 +29,84 @@ const VIEW_KEYS = [
 
 @Injectable({ providedIn: 'root' })
 export class ViewsService {
-  private readonly http = inject(HttpClient);
   private readonly platformId = inject(PLATFORM_ID);
-  private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
+  private readonly apiOrigin = inject(API_ORIGIN);
 
-  private get isBrowser(): boolean {
-    return isPlatformBrowser(this.platformId);
-  }
-
-  getPostViews(post: PostViewable | null | undefined): number {
+  getPostViews(post: ViewablePost | null | undefined): number {
     if (!post || typeof post !== 'object') return 0;
 
     for (const key of VIEW_KEYS) {
-      const val = post[key];
-      if (val !== undefined && val !== null && val !== '') {
-        const n = Number(val);
+      const raw: unknown = post[key];
+      if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+        const n = Number(raw);
         if (!Number.isNaN(n)) return Math.max(0, n);
       }
     }
 
     const nested = post.stats?.views_count ?? post.stats?.view_count ?? post.stats?.views;
-    if (nested !== undefined && nested !== null) {
+    if (nested !== undefined && nested !== null && String(nested).trim() !== '') {
       const n = Number(nested);
       if (!Number.isNaN(n)) return Math.max(0, n);
     }
+
     return 0;
   }
 
-  applyServerViewCount(post: PostViewable, serverViews: unknown): number {
-    if (serverViews === undefined || serverViews === null) return this.getPostViews(post);
+  applyServerViewCount(post: ViewablePost | null | undefined, serverViews: unknown): number {
+    if (!post || serverViews === undefined || serverViews === null) return 0;
     const n = Number(serverViews);
     if (Number.isNaN(n)) return this.getPostViews(post);
-    const safe = Math.max(0, n);
-    post.views_count = safe;
-    post.view_count = safe;
-    return safe;
+    return Math.max(0, n);
   }
 
-  async trackPostViewOnce(
-    post: PostViewable | null | undefined,
-    onUpdated?: (views: number) => void,
-  ): Promise<number> {
+  async trackPostViewOnce(options: {
+    apiBase?: string;
+    post: ViewablePost | null | undefined;
+    onUpdated?: (views: number) => void;
+  }): Promise<number> {
+    const { apiBase = this.apiOrigin, post, onUpdated } = options || {};
     if (!post || post.id === undefined || post.id === null) {
       return this.getPostViews(post);
     }
-    if (!this.isBrowser) {
-      return this.getPostViews(post);
-    }
 
+    const isBrowser = isPlatformBrowser(this.platformId);
     const dedupeKey = `viewed_post_${post.id}`;
-    try {
-      if (sessionStorage.getItem(dedupeKey)) {
-        return this.getPostViews(post);
+    if (isBrowser) {
+      try {
+        if (sessionStorage.getItem(dedupeKey)) {
+          return this.getPostViews(post);
+        }
+      } catch {
+        // Bỏ qua lỗi truy cập sessionStorage
       }
-    } catch {
-      // Bỏ qua lỗi sessionStorage
     }
 
-    const url = `${this.apiOrigin}/api/posts/${encodeURIComponent(String(post.id))}/view`;
-    try {
-      const res = await firstValueFrom(
-        this.http.post<{
-          views_count?: number;
-          view_count?: number;
-          data?: { views_count?: number; view_count?: number };
-        }>(url, {}),
-      );
+    const base = String(apiBase || this.apiOrigin).replace(/\/+$/, '');
+    const url = `${base}/api/posts/${encodeURIComponent(String(post.id))}/view`;
 
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
+      });
+      if (!res.ok) return this.getPostViews(post);
+
+      const data = (await res.json().catch(() => ({}))) as Record<string, any>;
       const nextViews =
-        res?.views_count ??
-        res?.view_count ??
-        res?.data?.views_count ??
-        res?.data?.view_count ??
+        data?.['views_count'] ??
+        data?.['view_count'] ??
+        data?.['data']?.['views_count'] ??
+        data?.['data']?.['view_count'] ??
         this.getPostViews(post) + 1;
 
       const finalViews = this.applyServerViewCount(post, nextViews);
-      try {
-        sessionStorage.setItem(dedupeKey, '1');
-      } catch {
-        // Bỏ qua lỗi quota
+      if (isBrowser) {
+        try {
+          sessionStorage.setItem(dedupeKey, '1');
+        } catch {
+          // Bỏ qua lỗi ghi sessionStorage
+        }
       }
       onUpdated?.(finalViews);
       return finalViews;

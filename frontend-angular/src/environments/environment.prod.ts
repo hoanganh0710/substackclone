@@ -1,4 +1,5 @@
 export const environment = {
-  production: true,
-  apiOrigin: 'https://api.mikhangduong.id.vn',
+  production: false,
+  apiOrigin: 'http://localhost:3000',
+  apiBaseUrl: 'http://localhost:3000/api',
 };

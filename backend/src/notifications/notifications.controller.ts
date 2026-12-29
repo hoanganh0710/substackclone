@@ -2,7 +2,7 @@ import { Controller, Get, Headers, Patch, Query, Req, UseGuards } from '@nestjs/
 import { OptionalJwtAuthGuard } from '../auth/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 
-@Controller('api/notifications')
+@Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
@@ -11,10 +11,10 @@ export class NotificationsController {
   list(
     @Req() req: any,
     @Headers('x-user-id') headerUserId?: string,
-    @Query('lang') _lang?: string,
+    @Query('lang') lang?: string,
   ) {
-    const userId = req?.user?.id ?? req?.user?.sub ?? headerUserId;
-    return this.notificationsService.getNotifications(userId);
+    const userId = req?.user?.id ?? req?.user?.sub ?? req?.user?.userId ?? headerUserId;
+    return this.notificationsService.getNotifications(userId, lang);
   }
 
   @Patch('read-all')
@@ -23,7 +23,7 @@ export class NotificationsController {
     @Req() req: any,
     @Headers('x-user-id') headerUserId?: string,
   ) {
-    const userId = req?.user?.id ?? req?.user?.sub ?? headerUserId;
+    const userId = req?.user?.id ?? req?.user?.sub ?? req?.user?.userId ?? headerUserId;
     return this.notificationsService.markAllRead(userId);
   }
 }

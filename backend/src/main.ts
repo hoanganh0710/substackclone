@@ -9,6 +9,8 @@ async function bootstrap() {
 
   const app = await NestFactory.create(AppModule);
 
+  app.setGlobalPrefix('api');
+
   app.use(helmet({ crossOriginResourcePolicy: false }));
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -21,6 +23,7 @@ async function bootstrap() {
     'http://localhost:5500',
     'http://127.0.0.1:5500',
     'http://localhost:3000',
+    'http://localhost:4000',
   ];
 
   const allowedOrigins = Array.from(
@@ -51,5 +54,6 @@ async function bootstrap() {
 
   const port = Number(process.env.PORT || 3000);
   await app.listen(port);
+  console.log(`[Backend] Listening on http://127.0.0.1:${port}/api`);
 }
 bootstrap();

@@ -92,7 +92,7 @@ function clearRefreshCookie(res: any, req?: any) {
   res.setHeader('Set-Cookie', buildCookieParts('', 0, secure));
 }
 
-@Controller('api/auth')
+@Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 

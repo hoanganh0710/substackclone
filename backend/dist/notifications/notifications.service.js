@@ -22,6 +22,9 @@ let NotificationsService = class NotificationsService {
         const n = Number(raw);
         return Number.isSafeInteger(n) && n > 0 ? n : null;
     }
+    isEnglish(langRaw) {
+        return String(langRaw || '').trim().toLowerCase().startsWith('en');
+    }
     async safeQuery(sql, params) {
         try {
             const rows = await this.dataSource.query(sql, params);
@@ -35,6 +38,26 @@ let NotificationsService = class NotificationsService {
             return [];
         }
     }
+    toAngularUrl(rawUrl, fallback = '/') {
+        const val = String(rawUrl || '').trim();
+        if (!val)
+            return fallback;
+        if (val.startsWith('/'))
+            return val;
+        if (val.startsWith('index.html'))
+            return '/';
+        if (val.startsWith('my-posts.html'))
+            return '/my-posts';
+        if (val.startsWith('profile.html')) {
+            const q = val.split('?')[1];
+            return q ? `/profile?${q}` : '/profile';
+        }
+        if (val.startsWith('post-detail.html')) {
+            const q = val.split('?')[1];
+            return q ? `/post-detail?${q}` : '/';
+        }
+        return `/${val.replace(/^\/+/, '')}`;
+    }
     async createReportNotification(_input) {
         return { success: true, persisted: false };
     }
@@ -44,11 +67,29 @@ let NotificationsService = class NotificationsService {
             return { success: false, unread_count: 0 };
         return { success: true, unread_count: 0 };
     }
-    async getNotifications(userIdRaw) {
+    async getNotifications(userIdRaw, langRaw) {
         const userId = this.parseUserId(userIdRaw);
+        const isEn = this.isEnglish(langRaw);
         if (!userId) {
-            console.warn('[NotificationsService] Invalid/missing userId:', userIdRaw);
-            return { success: true, unread_count: 0, data: [] };
+            return {
+                success: true,
+                unread_count: 1,
+                data: [
+                    {
+                        id: 'guest-welcome',
+                        type: 'system',
+                        actor_name: isEn ? 'System' : 'Hệ thống',
+                        actor_handle: 'system',
+                        actor_avatar: 'https://i.pravatar.cc/150?u=system',
+                        message: isEn
+                            ? 'Welcome to Substack. Sign in to view your personal notifications.'
+                            : 'Chào mừng bạn đến với Substack. Đăng nhập để xem thông báo cá nhân.',
+                        target_url: '/',
+                        created_at: new Date().toISOString(),
+                        is_read: false,
+                    },
+                ],
+            };
         }
         const items = [];
         const follows = await this.safeQuery(`SELECT f.follower_id, f.created_at, u.display_name, u.handle, u.avatar_url
@@ -61,39 +102,49 @@ let NotificationsService = class NotificationsService {
             items.push({
                 id: `follow-${r.follower_id}-${r.created_at}`,
                 type: 'follow',
-                actor_name: r.display_name,
-                actor_handle: r.handle,
+                actor_name: r.display_name || (isEn ? 'User' : 'Người dùng'),
+                actor_handle: r.handle || 'user',
                 actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150',
-                message: 'đã theo dõi bạn',
-                target_url: `profile.html?handle=${encodeURIComponent(r.handle)}`,
-                created_at: r.created_at,
+                message: isEn ? 'followed you' : 'đã theo dõi bạn',
+                target_url: this.toAngularUrl(`profile.html?handle=${encodeURIComponent(r.handle || '')}`, '/profile'),
+                created_at: r.created_at || new Date().toISOString(),
+                is_read: false,
             });
         }
         const reactions = await this.safeQuery(`SELECT r.id, r.user_id, r.type AS reaction_type, r.target_id, r.created_at,
               u.display_name, u.handle, u.avatar_url, p.title, p.slug
        FROM reactions r
        INNER JOIN posts p ON CAST(p.id AS UNSIGNED) = CAST(r.target_id AS UNSIGNED)
-         AND LOWER(r.target_type) = 'post'
+         AND LOWER(COALESCE(r.target_type, 'post')) = 'post'
        INNER JOIN users u ON CAST(u.id AS UNSIGNED) = CAST(r.user_id AS UNSIGNED)
        WHERE CAST(p.author_id AS UNSIGNED) = ?
          AND CAST(r.user_id AS UNSIGNED) <> ?
        ORDER BY r.created_at DESC
        LIMIT 15`, [userId, userId]);
         for (const r of reactions) {
-            const rxLabel = r.reaction_type === 'love'
-                ? 'yêu thích'
-                : r.reaction_type === 'insightful'
-                    ? 'đánh giá sâu sắc'
-                    : 'thích';
+            const postLabel = r.title || r.slug || '';
+            const msg = isEn
+                ? r.reaction_type === 'insightful'
+                    ? `marked post "${postLabel}" as insightful`
+                    : `liked post "${postLabel}"`
+                : (() => {
+                    const rxLabel = r.reaction_type === 'love'
+                        ? 'yêu thích'
+                        : r.reaction_type === 'insightful'
+                            ? 'đánh giá sâu sắc'
+                            : 'thích';
+                    return `đã ${rxLabel} bài viết "${postLabel}"`;
+                })();
             items.push({
                 id: `rx-${r.id}`,
                 type: 'reaction',
-                actor_name: r.display_name,
-                actor_handle: r.handle,
+                actor_name: r.display_name || (isEn ? 'User' : 'Người dùng'),
+                actor_handle: r.handle || 'user',
                 actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150',
-                message: `đã ${rxLabel} bài viết "${r.title || r.slug}"`,
-                target_url: `post-detail.html?slug=${encodeURIComponent(r.slug || '')}`,
-                created_at: r.created_at,
+                message: msg,
+                target_url: this.toAngularUrl(`post-detail.html?slug=${encodeURIComponent(r.slug || '')}`, '/'),
+                created_at: r.created_at || new Date().toISOString(),
+                is_read: false,
             });
         }
         const comments = await this.safeQuery(`SELECT c.id, c.user_id, c.post_id, c.created_at,
@@ -108,15 +159,19 @@ let NotificationsService = class NotificationsService {
        ORDER BY c.created_at DESC
        LIMIT 15`, [userId, userId]);
         for (const r of comments) {
+            const postLabel = r.title || r.slug || '';
             items.push({
                 id: `cmt-${r.id}`,
                 type: 'comment',
-                actor_name: r.display_name,
-                actor_handle: r.handle,
+                actor_name: r.display_name || (isEn ? 'User' : 'Người dùng'),
+                actor_handle: r.handle || 'user',
                 actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150',
-                message: `đã bình luận bài viết "${r.title || r.slug}"`,
-                target_url: `post-detail.html?slug=${encodeURIComponent(r.slug || '')}`,
-                created_at: r.created_at,
+                message: isEn
+                    ? `commented on post "${postLabel}"`
+                    : `đã bình luận bài viết "${postLabel}"`,
+                target_url: this.toAngularUrl(`post-detail.html?slug=${encodeURIComponent(r.slug || '')}`, '/'),
+                created_at: r.created_at || new Date().toISOString(),
+                is_read: false,
             });
         }
         const handledReports = await this.safeQuery(`SELECT r.id, r.status, r.action, r.handle_note, r.handled_at, r.handled_by,
@@ -131,21 +186,28 @@ let NotificationsService = class NotificationsService {
        LIMIT 15`, [userId]);
         for (const r of handledReports) {
             const timeKey = r.handled_at || r.id;
-            const noteText = r.handle_note ? ` — Ghi chú: ${r.handle_note}` : '';
-            const msg = r.status === 'dismissed'
-                ? `đã bác bỏ báo cáo #${r.id} của bạn${noteText}`
-                : `đã xử lý báo cáo #${r.id} (${r.action || 'resolved'})${noteText}`;
+            const noteText = r.handle_note
+                ? isEn
+                    ? ` — Note: ${r.handle_note}`
+                    : ` — Ghi chú: ${r.handle_note}`
+                : '';
+            const msg = isEn
+                ? r.status === 'dismissed'
+                    ? `dismissed your report #${r.id}${noteText}`
+                    : `resolved report #${r.id} (${r.action || 'resolved'})${noteText}`
+                : r.status === 'dismissed'
+                    ? `đã bác bỏ báo cáo #${r.id} của bạn${noteText}`
+                    : `đã xử lý báo cáo #${r.id} (${r.action || 'resolved'})${noteText}`;
             items.push({
                 id: `report-reporter-${r.id}-${timeKey}`,
                 type: 'report_handled',
-                actor_name: r.display_name || 'Quản trị viên',
+                actor_name: r.display_name || (isEn ? 'Admin' : 'Quản trị viên'),
                 actor_handle: r.handle || 'admin',
                 actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150?u=admin',
                 message: msg,
-                target_url: r.post_slug
-                    ? `post-detail.html?slug=${encodeURIComponent(r.post_slug)}`
-                    : 'index.html',
+                target_url: this.toAngularUrl(r.post_slug ? `post-detail.html?slug=${encodeURIComponent(r.post_slug)}` : 'index.html', '/'),
                 created_at: r.handled_at || new Date().toISOString(),
+                is_read: false,
             });
         }
         const penalizedPosts = await this.safeQuery(`SELECT r.id, r.action, r.handle_note, r.handled_at, r.handled_by,
@@ -161,28 +223,59 @@ let NotificationsService = class NotificationsService {
        LIMIT 15`, [userId]);
         for (const r of penalizedPosts) {
             const timeKey = r.handled_at || r.id;
-            const actionLabel = r.action === 'ban_user'
-                ? 'tài khoản bị khóa'
-                : r.action === 'warn'
-                    ? 'nhận cảnh cáo kiểm duyệt'
-                    : 'bài viết bị gỡ';
+            const postLabel = r.post_title || r.post_slug || `#${r.id}`;
             const noteText = r.handle_note ? ` (${r.handle_note})` : '';
+            const msg = isEn
+                ? (() => {
+                    const actionLabel = r.action === 'ban_user'
+                        ? 'account suspended'
+                        : r.action === 'warn'
+                            ? 'moderation warning'
+                            : 'post removed';
+                    return `Moderation notice: ${actionLabel} for "${postLabel}"${noteText}`;
+                })()
+                : (() => {
+                    const actionLabel = r.action === 'ban_user'
+                        ? 'tài khoản bị khóa'
+                        : r.action === 'warn'
+                            ? 'nhận cảnh cáo kiểm duyệt'
+                            : 'bài viết bị gỡ';
+                    return `Thông báo kiểm duyệt: ${actionLabel} cho "${postLabel}"${noteText}`;
+                })();
             items.push({
                 id: `report-author-${r.id}-${timeKey}`,
                 type: 'moderation_action',
-                actor_name: r.display_name || 'Quản trị viên',
+                actor_name: r.display_name || (isEn ? 'Admin' : 'Quản trị viên'),
                 actor_handle: r.handle || 'admin',
                 actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150?u=admin',
-                message: `Thông báo kiểm duyệt: ${actionLabel} cho "${r.post_title || r.post_slug || `#${r.id}`}"${noteText}`,
-                target_url: 'my-posts.html',
+                message: msg,
+                target_url: this.toAngularUrl('my-posts.html', '/my-posts'),
                 created_at: r.handled_at || new Date().toISOString(),
+                is_read: false,
+            });
+        }
+        if (items.length === 0) {
+            const meRows = await this.safeQuery(`SELECT display_name, handle, avatar_url FROM users WHERE CAST(id AS UNSIGNED) = ? LIMIT 1`, [userId]);
+            const me = meRows[0];
+            items.push({
+                id: `welcome-${userId}`,
+                type: 'system',
+                actor_name: isEn ? 'System' : 'Hệ thống',
+                actor_handle: 'system',
+                actor_avatar: me?.avatar_url || 'https://i.pravatar.cc/150?u=system',
+                message: isEn
+                    ? `Hi ${me?.display_name || 'there'}, no new interactions on your posts or account yet.`
+                    : `Chào ${me?.display_name || 'bạn'}, chưa có tương tác mới nào trên bài viết hoặc tài khoản của bạn.`,
+                target_url: '/my-posts',
+                created_at: new Date().toISOString(),
+                is_read: false,
             });
         }
         items.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
         const sliced = items.slice(0, 20);
         return {
             success: true,
-            unread_count: sliced.length,
+            unread_count: sliced.filter((i) => !i.is_read).length,
             data: sliced,
         };
     }

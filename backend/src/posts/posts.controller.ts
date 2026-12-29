@@ -1,3 +1,4 @@
+// src/posts/posts.controller.ts
 import {
   Body,
   Controller,

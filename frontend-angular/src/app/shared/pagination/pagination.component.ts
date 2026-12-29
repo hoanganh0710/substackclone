@@ -22,52 +22,6 @@ export interface PaginationMeta<T = unknown> {
   to: number;
 }
 
-export type PageToken = number | '...';
-
-export function paginateItems<T>(
-  items: readonly T[] = [],
-  page = 1,
-  pageSize = 10,
-): PaginationMeta<T> {
-  const safeSize = Math.max(1, Number(pageSize) || 10);
-  const totalItems = items.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / safeSize));
-  const currentPage = Math.min(Math.max(1, Number(page) || 1), totalPages);
-
-  const startIndex = totalItems === 0 ? 0 : (currentPage - 1) * safeSize;
-  const endIndex = Math.min(startIndex + safeSize, totalItems);
-  const pagedItems = totalItems === 0 ? [] : items.slice(startIndex, endIndex);
-
-  return {
-    pagedItems,
-    currentPage,
-    pageSize: safeSize,
-    totalPages,
-    totalItems,
-    from: totalItems === 0 ? 0 : startIndex + 1,
-    to: endIndex,
-  };
-}
-
-export function generatePageNumbers(currentPage: number, totalPages: number): PageToken[] {
-  const pages: PageToken[] = [];
-  if (totalPages <= 7) {
-    for (let i = 1; i <= totalPages; i++) pages.push(i);
-    return pages;
-  }
-
-  pages.push(1);
-  if (currentPage > 3) pages.push('...');
-
-  const start = Math.max(2, currentPage - 1);
-  const end = Math.min(totalPages - 1, currentPage + 1);
-  for (let i = start; i <= end; i++) pages.push(i);
-
-  if (currentPage < totalPages - 2) pages.push('...');
-  pages.push(totalPages);
-  return pages;
-}
-
 @Component({
   selector: 'app-pagination',
   standalone: true,
@@ -80,10 +34,9 @@ export function generatePageNumbers(currentPage: number, totalPages: number): Pa
         <span class="pagination-info font-medium text-gray-300">
           {{ showingText() }}
         </span>
-
         <select
           class="pagination-pagesize-select bg-cardBg border border-borderDark text-gray-300 rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:border-substackOrange transition cursor-pointer"
-          [value]="activePageSize()"
+          [value]="pageSize()"
           (change)="onPageSizeChange($event)"
         >
           @for (size of pageSizeOptions(); track size) {
@@ -105,25 +58,25 @@ export function generatePageNumbers(currentPage: number, totalPages: number): Pa
           </button>
 
           <div class="pagination-pages-list flex items-center space-x-1">
-            @for (token of pageTokens(); track $index) {
-              @if (token === '...') {
+            @for (p of pageNumbers(); track $index) {
+              @if (p === '...') {
                 <span class="px-2 py-1 text-gray-500">...</span>
               } @else {
                 <button
                   type="button"
+                  [attr.aria-current]="p === meta().currentPage ? 'page' : null"
                   class="pagination-page-btn w-8 h-8 rounded-lg flex items-center justify-center font-medium transition"
-                  [attr.aria-current]="token === meta().currentPage ? 'page' : null"
-                  [class.bg-substackOrange]="token === meta().currentPage"
-                  [class.text-white]="token === meta().currentPage"
-                  [class.font-bold]="token === meta().currentPage"
-                  [class.shadow]="token === meta().currentPage"
-                  [class.bg-cardBg]="token !== meta().currentPage"
-                  [class.border]="token !== meta().currentPage"
-                  [class.border-borderDark]="token !== meta().currentPage"
-                  [class.text-gray-300]="token !== meta().currentPage"
-                  (click)="goToPage(token)"
+                  [class.bg-substackOrange]="p === meta().currentPage"
+                  [class.text-white]="p === meta().currentPage"
+                  [class.font-bold]="p === meta().currentPage"
+                  [class.shadow]="p === meta().currentPage"
+                  [class.bg-cardBg]="p !== meta().currentPage"
+                  [class.border]="p !== meta().currentPage"
+                  [class.border-borderDark]="p !== meta().currentPage"
+                  [class.text-gray-300]="p !== meta().currentPage"
+                  (click)="goToPage(p)"
                 >
-                  {{ token }}
+                  {{ p }}
                 </button>
               }
             }
@@ -149,51 +102,64 @@ export class PaginationComponent<T = unknown> {
   private readonly route = inject(ActivatedRoute);
   private readonly platformId = inject(PLATFORM_ID);
 
-  readonly items = input<readonly T[]>([]);
+  readonly items = input<T[]>([]);
   readonly initialPage = input<number>(1);
   readonly initialPageSize = input<number>(10);
-  readonly pageSizeOptions = input<readonly number[]>([10, 20, 50]);
+  readonly pageSizeOptions = input<number[]>([10, 20, 50]);
   readonly syncUrl = input<boolean>(true);
-  readonly resetOnItemsChange = input<boolean>(true);
-
   readonly pageChange = output<PaginationMeta<T>>();
 
-  private readonly activePage = signal<number>(1);
-  private readonly activePageSizeSignal = signal<number>(10);
-  private initializedFromQuery = false;
-  private lastItemsRef: readonly T[] | null = null;
+  readonly currentPage = signal<number>(1);
+  readonly pageSize = signal<number>(10);
 
-  readonly activePageSize = computed(() => {
-    const opts = this.pageSizeOptions();
-    const current = this.activePageSizeSignal();
-    return opts.includes(current) ? current : (opts[0] ?? 10);
+  private initialized = false;
+
+  readonly meta = computed<PaginationMeta<T>>(() => {
+    const list = this.items() || [];
+    const totalItems = list.length;
+    const size = this.pageSize() || 10;
+    const totalPages = Math.max(1, Math.ceil(totalItems / size));
+    const page = Math.min(Math.max(1, this.currentPage()), totalPages);
+
+    const startIndex = totalItems === 0 ? 0 : (page - 1) * size;
+    const endIndex = Math.min(startIndex + size, totalItems);
+    const pagedItems = totalItems === 0 ? [] : list.slice(startIndex, endIndex);
+
+    return {
+      pagedItems,
+      currentPage: page,
+      pageSize: size,
+      totalPages,
+      totalItems,
+      from: totalItems === 0 ? 0 : startIndex + 1,
+      to: endIndex,
+    };
   });
 
-  readonly meta = computed(() =>
-    paginateItems(this.items(), this.activePage(), this.activePageSize()),
-  );
+  readonly pageNumbers = computed<Array<number | '...'>>(() => {
+    const { currentPage, totalPages } = this.meta();
+    const pages: Array<number | '...'> = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+      return pages;
+    }
 
-  readonly pageTokens = computed(() =>
-    generatePageNumbers(this.meta().currentPage, this.meta().totalPages),
-  );
+    pages.push(1);
+    if (currentPage > 3) pages.push('...');
 
-  readonly prevText = computed(() => {
-    this.i18n.dictionaryVersion();
-    return this.i18n.t('pagination.prev', {}, 'Trước');
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+    for (let i = start; i <= end; i++) pages.push(i);
+
+    if (currentPage < totalPages - 2) pages.push('...');
+    pages.push(totalPages);
+    return pages;
   });
 
-  readonly nextText = computed(() => {
-    this.i18n.dictionaryVersion();
-    return this.i18n.t('pagination.next', {}, 'Sau');
-  });
-
-  readonly perPageText = computed(() => {
-    this.i18n.dictionaryVersion();
-    return this.i18n.t('pagination.perPage', {}, 'mục/trang');
-  });
-
+  readonly prevText = computed(() => this.i18n.t('pagination.prev', undefined, 'Trước'));
+  readonly nextText = computed(() => this.i18n.t('pagination.next', undefined, 'Sau'));
+  readonly perPageText = computed(() => this.i18n.t('pagination.perPage', undefined, 'mục/trang'));
   readonly showingText = computed(() => {
-    this.i18n.dictionaryVersion();
     const { from, to, totalItems } = this.meta();
     return this.i18n.t(
       'pagination.showing',
@@ -205,69 +171,56 @@ export class PaginationComponent<T = unknown> {
   constructor() {
     effect(() => {
       const opts = this.pageSizeOptions();
-      const currentItems = this.items();
+      const qp = this.route.snapshot.queryParamMap;
+      const qpPage = Number(qp.get('page')) || 0;
+      const qpSize = Number(qp.get('pageSize')) || 0;
 
-      if (!this.initializedFromQuery) {
-        this.initializedFromQuery = true;
-        const qp = this.route.snapshot.queryParamMap;
-        const qPage = Number.parseInt(qp.get('page') || '', 10);
-        const qSize = Number.parseInt(qp.get('pageSize') || '', 10);
-
-        const startSize =
-          this.syncUrl() && opts.includes(qSize)
-            ? qSize
+      const nextSize =
+        this.initialized
+          ? this.pageSize()
+          : opts.includes(qpSize)
+            ? qpSize
             : opts.includes(this.initialPageSize())
               ? this.initialPageSize()
-              : (opts[0] ?? 10);
-        const startPage =
-          this.syncUrl() && Number.isFinite(qPage) && qPage > 0
-            ? qPage
-            : Math.max(1, this.initialPage());
+              : opts[0] || 10;
 
-        this.activePageSizeSignal.set(startSize);
-        this.activePage.set(startPage);
-        this.lastItemsRef = currentItems;
-      } else if (this.resetOnItemsChange() && this.lastItemsRef !== currentItems) {
-        this.lastItemsRef = currentItems;
-        this.activePage.set(1);
-      }
+      const nextPage = this.initialized ? this.currentPage() : qpPage || this.initialPage() || 1;
+      this.pageSize.set(nextSize);
+      this.currentPage.set(nextPage);
+      this.initialized = true;
+    });
 
-      const computedMeta = this.meta();
-      if (computedMeta.currentPage !== this.activePage()) {
-        this.activePage.set(computedMeta.currentPage);
-      }
-      this.pageChange.emit(computedMeta);
+    effect(() => {
+      const currentMeta = this.meta();
+      this.pageChange.emit(currentMeta);
     });
   }
 
   goToPage(page: number): void {
-    const nextMeta = paginateItems(this.items(), page, this.activePageSize());
-    this.activePage.set(nextMeta.currentPage);
-    this.syncQueryParams(nextMeta.currentPage, nextMeta.pageSize);
-    this.pageChange.emit(nextMeta);
+    const total = this.meta().totalPages;
+    const clamped = Math.min(Math.max(1, page), total);
+    this.currentPage.set(clamped);
+    this.syncQueryParams(clamped, this.pageSize());
   }
 
   onPageSizeChange(event: Event): void {
-    const target = event.target as HTMLSelectElement | null;
-    const parsed = Number.parseInt(target?.value || '', 10);
-    const nextSize = this.pageSizeOptions().includes(parsed) ? parsed : this.activePageSize();
-    this.activePageSizeSignal.set(nextSize);
-    const nextMeta = paginateItems(this.items(), 1, nextSize);
-    this.activePage.set(nextMeta.currentPage);
-    this.syncQueryParams(nextMeta.currentPage, nextMeta.pageSize);
-    this.pageChange.emit(nextMeta);
+    const select = event.target as HTMLSelectElement | null;
+    const nextSize = Number(select?.value) || this.pageSizeOptions()[0] || 10;
+    this.pageSize.set(nextSize);
+    this.currentPage.set(1);
+    this.syncQueryParams(1, nextSize);
   }
 
-  private syncQueryParams(page: number, pageSize: number): void {
+  private syncQueryParams(page: number, size: number): void {
     if (!this.syncUrl() || !isPlatformBrowser(this.platformId)) return;
     void this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         page: page > 1 ? page : null,
-        pageSize: pageSize !== 10 ? pageSize : null,
+        pageSize: size !== 10 ? size : null,
       },
       queryParamsHandling: 'merge',
-      replaceUrl: false,
+      replaceUrl: true,
     });
   }
 }

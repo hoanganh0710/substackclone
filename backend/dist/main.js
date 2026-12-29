@@ -8,6 +8,7 @@ const jwt_auth_guard_1 = require("./auth/jwt-auth.guard");
 async function bootstrap() {
     (0, jwt_auth_guard_1.getJwtSecret)();
     const app = await core_1.NestFactory.create(app_module_1.AppModule);
+    app.setGlobalPrefix('api');
     app.use((0, helmet_1.default)({ crossOriginResourcePolicy: false }));
     app.use(express.json({ limit: '2mb' }));
     app.use(express.urlencoded({ extended: true, limit: '2mb' }));
@@ -19,6 +20,7 @@ async function bootstrap() {
         'http://localhost:5500',
         'http://127.0.0.1:5500',
         'http://localhost:3000',
+        'http://localhost:4000',
     ];
     const allowedOrigins = Array.from(new Set([
         ...defaultOrigins,
@@ -45,6 +47,7 @@ async function bootstrap() {
     });
     const port = Number(process.env.PORT || 3000);
     await app.listen(port);
+    console.log(`[Backend] Listening on http://127.0.0.1:${port}/api`);
 }
 bootstrap();
 //# sourceMappingURL=main.js.map

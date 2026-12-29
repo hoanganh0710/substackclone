@@ -18,7 +18,7 @@ import {
   type AuthenticatedActor,
 } from '../auth/jwt-auth.guard';
 
-@Controller('api')
+@Controller()
 export class PublicationsController {
   constructor(private readonly publicationsService: PublicationsService) {}
 

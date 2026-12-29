@@ -20,7 +20,16 @@ const DEFAULT_MAX_MB = 2;
 export class ImageUploadService {
   private readonly http = inject(HttpClient);
   private readonly i18n = inject(I18nService);
-  private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
+  private readonly apiOrigin = this.resolveApiOrigin();
+
+  private resolveApiOrigin(): string {
+    const env = environment as { apiOrigin?: string; apiBaseUrl?: string };
+    const raw =
+      (env.apiOrigin || '').trim() ||
+      (env.apiBaseUrl || '').replace(/\/api\/?$/, '').trim() ||
+      'http://localhost:3000';
+    return raw.replace(/\/+$/, '');
+  }
 
   validateFile(file: File | null | undefined, options: ImageUploadOptions = {}): void {
     const maxSizeMB = options.maxSizeMB ?? DEFAULT_MAX_MB;

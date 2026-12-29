@@ -13,6 +13,7 @@ async function bootstrap() {
     app.use(express.urlencoded({ extended: true, limit: '2mb' }));
     const defaultOrigins = [
         'https://mikhangduong.id.vn',
+        'https://hoanganh0710.github.io',
         'http://localhost:4200',
         'http://127.0.0.1:4200',
         'http://localhost:5500',

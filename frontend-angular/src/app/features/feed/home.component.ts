@@ -1,0 +1,768 @@
+import { Component, HostListener, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from '../../core/services/auth.service';
+import { PostsService } from '../../core/services/posts.service';
+import { FollowsService } from '../../core/services/follows.service';
+import { InteractionsService } from '../../core/services/interactions.service';
+import { I18nService } from '../../core/services/i18n.service';
+import { ToastService } from '../../core/services/toast.service';
+import { AvatarComponent } from '../../shared/components/avatar.component';
+import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+
+const CATEGORY_EN_MAP: Record<string, string> = {
+  'cong-nghe-ai': 'Technology & AI',
+  'cong-nghe-va-ai': 'Technology & AI',
+  'cong-nghe-phan-mem': 'Technology & Software',
+  'lap-trinh-ky-thuat-phan-mem': 'Programming & Software Engineering',
+  'ha-tang-cloud-devops': 'Infrastructure, Cloud & DevOps',
+  'thiet-ke-san-pham-ux': 'Design, Product & UX',
+  'thiet-ke-ui-ux': 'UI/UX Design',
+  'kinh-te-tai-chinh-khoi-nghiep': 'Business, Finance & Startups',
+  'khoa-hoc-giao-duc': 'Science & Education',
+  'xa-hoi-phap-luat-chinh-sach': 'Society, Law & Policy',
+  'van-hoa-doi-song-goc-nhin': 'Culture, Lifestyle & Perspectives',
+  'van-hoa-doi-song': 'Culture & Lifestyle',
+  'tri-tue-nhan-tao': 'Artificial Intelligence (AI)',
+  'tri-tue-nhan-tao-ai': 'Artificial Intelligence (AI)',
+  ai: 'Artificial Intelligence (AI)',
+  'artificial-intelligence': 'Artificial Intelligence (AI)',
+  'kinh-doanh-startup': 'Business & Startup',
+  'tai-chinh-ca-nhan': 'Personal Finance',
+};
+
+@Component({
+  selector: 'app-home',
+  imports: [RouterLink, FormsModule, AvatarComponent, TranslatePipe],
+  template: `
+    <div class="flex flex-1 max-w-6xl mx-auto w-full gap-6">
+      <!-- Cột chính -->
+      <div class="flex-1 max-w-2xl mx-auto w-full space-y-5">
+        <!-- Guest Banner -->
+        @if (!auth.isLoggedIn()) {
+          <div class="bg-gradient-to-r from-emerald-900/80 via-emerald-800/80 to-teal-900/80 border border-emerald-600/30 rounded-2xl p-5 sm:p-6 text-center text-white shadow-xl">
+            <h2 class="text-xl sm:text-2xl font-bold mb-2">{{ 'feed.guest_title' | t:'Khám phá góc nhìn độc lập & tri thức chuyên sâu' }}</h2>
+            <p class="text-xs sm:text-sm text-emerald-100 max-w-md mx-auto mb-4">{{ 'feed.guest_desc' | t:'Tham gia cộng đồng tác giả và độc giả để theo dõi các bài viết chất lượng.' }}</p>
+            <div class="flex items-center justify-center gap-3">
+              <a routerLink="/register" class="bg-substackOrange hover:bg-substackOrangeHover text-white font-medium px-5 py-2 rounded-full transition shadow text-sm">
+                {{ 'feed.start_writing' | t:'Bắt đầu viết trên Substack' }}
+              </a>
+              <a routerLink="/login" class="bg-cardBg/80 hover:bg-cardBg text-white font-medium px-5 py-2 rounded-full transition border border-borderDark text-sm">
+                {{ 'auth.login' | t:'Đăng nhập' }}
+              </a>
+            </div>
+          </div>
+        }
+
+        <!-- Quick Composer (Blogger / Admin) -->
+        @if (auth.isBloggerOrAdmin()) {
+          <div class="bg-sidebarBg border border-borderDark rounded-2xl p-3.5 flex items-center space-x-3 shadow">
+            <app-avatar
+              [src]="auth.currentUser()?.avatar_url"
+              [name]="auth.currentUser()?.display_name"
+              [handle]="auth.currentUser()?.handle"
+              sizeClass="w-9 h-9"
+            />
+            <a routerLink="/post-editor" [queryParams]="{ new: 'true' }" class="flex-1 bg-darkBg border border-borderDark hover:border-gray-500 rounded-full px-4 py-2 text-gray-400 text-xs sm:text-sm transition">
+              {{ 'feed.composer_placeholder' | t:'Hôm nay bạn muốn chia sẻ điều gì đến cộng đồng?' }}
+            </a>
+            <a routerLink="/post-editor" [queryParams]="{ new: 'true' }" class="bg-substackOrange hover:bg-substackOrangeHover text-white p-2 sm:px-3 sm:py-2 rounded-full transition text-xs flex items-center space-x-1">
+              <i class="fa-solid fa-pen"></i>
+              <span class="hidden sm:inline">{{ 'feed.compose' | t:'Soạn thảo' }}</span>
+            </a>
+          </div>
+        }
+
+        <!-- Tabs chế độ & Lọc danh mục -->
+        <div class="space-y-2.5">
+          @if (auth.isLoggedIn()) {
+            <div class="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                (click)="switchFeedMode('for_you')"
+                class="px-4 py-1.5 rounded-full font-semibold transition"
+                [class]="feedMode() === 'for_you' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
+              >
+                {{ 'feed.for_you' | t:'Đề xuất cho bạn' }}
+              </button>
+              <button
+                type="button"
+                (click)="switchFeedMode('following')"
+                class="px-4 py-1.5 rounded-full font-semibold transition"
+                [class]="feedMode() === 'following' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
+              >
+                {{ 'feed.following_feed' | t:'Đang theo dõi' }}
+              </button>
+            </div>
+          }
+
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">{{ 'feed.topics_title' | t:'Chủ đề quan tâm:' }}</span>
+            <a routerLink="/search" class="text-xs text-substackOrange hover:underline">{{ 'feed.all_categories' | t:'Tất cả danh mục' }}</a>
+          </div>
+
+          <div class="flex space-x-2 overflow-x-auto pb-2 text-xs">
+            <button
+              type="button"
+              (click)="selectCategory('all')"
+              class="px-3.5 py-1.5 rounded-full border font-medium whitespace-nowrap transition"
+              [class]="selectedCategory() === 'all' ? 'border-substackOrange bg-substackOrange text-white' : 'border-borderDark bg-cardBg hover:border-substackOrange text-gray-300'"
+            >
+              {{ 'feed.for_you' | t:'Đề xuất cho bạn' }}
+            </button>
+            @for (cat of categories(); track cat.id ?? cat.slug) {
+              <button
+                type="button"
+                (click)="selectCategory(cat.id + '')"
+                class="px-3.5 py-1.5 rounded-full border font-medium whitespace-nowrap transition"
+                [class]="selectedCategory() === (cat.id + '') ? 'border-substackOrange bg-substackOrange text-white' : 'border-borderDark bg-cardBg hover:border-substackOrange text-gray-300'"
+              >
+                {{ getCategoryLabel(cat) }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Danh sách bài viết -->
+        @if (loading()) {
+          <div class="space-y-4">
+            @for (n of [1, 2, 3]; track n) {
+              <div class="bg-sidebarBg border border-borderDark rounded-2xl p-5 space-y-4 animate-pulse">
+                <div class="flex items-center space-x-3">
+                  <div class="w-10 h-10 bg-borderDark rounded-full"></div>
+                  <div class="space-y-2 flex-1">
+                    <div class="w-32 h-3 bg-borderDark rounded"></div>
+                    <div class="w-20 h-2 bg-borderDark rounded"></div>
+                  </div>
+                </div>
+                <div class="w-3/4 h-5 bg-borderDark rounded"></div>
+                <div class="w-full h-16 bg-borderDark rounded"></div>
+              </div>
+            }
+          </div>
+        } @else if (errorMsg()) {
+          <div class="bg-sidebarBg border border-rose-900/40 rounded-2xl p-8 text-center space-y-3">
+            <i class="fa-solid fa-triangle-exclamation text-rose-500 text-3xl"></i>
+            <h3 class="text-base font-bold text-white">{{ 'feed.error_title' | t:'Không thể tải danh sách bài viết' }}</h3>
+            <p class="text-xs text-gray-400">{{ errorMsg() }}</p>
+            <button type="button" (click)="loadFeed()" class="bg-substackOrange text-white text-xs px-4 py-2 rounded-lg">
+              {{ 'common.retry' | t:'Thử lại' }}
+            </button>
+          </div>
+        } @else if (visiblePosts().length === 0) {
+          <div class="bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-3">
+            <div class="w-14 h-14 bg-borderDark/60 text-gray-400 rounded-full flex items-center justify-center mx-auto text-2xl">
+              <i class="fa-regular fa-folder-open"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">
+              {{
+                feedMode() === 'following'
+                  ? ('feed.empty_following_title' | t:'Chưa có bài viết từ người bạn đang theo dõi')
+                  : ('feed.empty_topic_title' | t:'Chưa có bài viết nào ở mục này')
+              }}
+            </h3>
+            <button type="button" (click)="resetFilter()" class="bg-substackOrange text-white text-xs font-semibold px-4 py-2 rounded-xl shadow">
+              {{ 'feed.explore_all' | t:'Khám phá tất cả' }}
+            </button>
+          </div>
+        } @else {
+          <div class="space-y-6">
+            @for (post of visiblePosts(); track post.id) {
+              <article class="bg-sidebarBg border border-borderDark hover:border-gray-600 rounded-2xl p-5 transition shadow-sm space-y-4">
+                <!-- Header bài viết -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center space-x-3 min-w-0 flex-1">
+                    <a routerLink="/profile" [queryParams]="{ handle: post.author?.handle || 'author' }" class="flex-shrink-0">
+                      <app-avatar [src]="post.author?.avatar_url" [name]="post.author?.display_name" [handle]="post.author?.handle" />
+                    </a>
+                    <div class="min-w-0">
+                      <div class="flex items-center space-x-1.5 min-w-0">
+                        <a routerLink="/profile" [queryParams]="{ handle: post.author?.handle || 'author' }" class="font-bold text-sm text-white hover:text-substackOrange transition truncate">
+                          {{ post.author?.display_name || ('Tác giả #' + post.author_id) }}
+                        </a>
+                        <span class="text-xs text-gray-500">•</span>
+                        <span class="text-xs text-gray-400 truncate">&#64;{{ post.author?.handle || 'author' }}</span>
+                      </div>
+                      <span class="text-[11px] text-gray-500">{{ formatDate(post.published_at || post.created_at) }}</span>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center space-x-2 flex-shrink-0">
+                    @if (!isSelf(post.author_id)) {
+                      <button
+                        type="button"
+                        (click)="toggleFollow(post.author_id, post.author?.display_name)"
+                        class="text-xs font-semibold px-3 py-1 rounded-full border transition whitespace-nowrap"
+                        [class]="follows.isFollowing(post.author_id)
+                          ? 'bg-substackOrange text-white border-substackOrange'
+                          : 'bg-cardBg hover:bg-borderDark border-borderDark text-substackOrange'"
+                      >
+                        {{ follows.isFollowing(post.author_id) ? ('feed.following' | t:'Đang theo dõi') : ('feed.follow' | t:'Theo dõi') }}
+                      </button>
+                    }
+
+                    <div class="relative">
+                      <button type="button" (click)="toggleMenu(post.id, $event)" class="text-gray-400 hover:text-white px-2 py-1.5 rounded-lg hover:bg-cardBg transition">
+                        <i class="fa-solid fa-ellipsis"></i>
+                      </button>
+                      @if (openMenuPostId() === post.id) {
+                        <div (click)="$event.stopPropagation()" class="absolute right-0 mt-1 w-48 bg-cardBg border border-borderDark rounded-xl shadow-xl py-1.5 z-30 text-xs">
+                          <button type="button" (click)="openNoteModal(post)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-borderDark flex items-center space-x-2">
+                            <i class="fa-regular fa-bookmark text-gray-400"></i>
+                            <span>{{ 'feed.save_note' | t:'Lưu ghi chú' }}</span>
+                          </button>
+                          <button type="button" (click)="copyPostLink(post.slug)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-borderDark flex items-center space-x-2">
+                            <i class="fa-solid fa-link text-gray-400"></i>
+                            <span>{{ 'feed.copy_link' | t:'Sao chép liên kết' }}</span>
+                          </button>
+                          <div class="border-t border-borderDark my-1"></div>
+                          <button type="button" (click)="openReportModal('post', post.id)" class="w-full px-3.5 py-2 text-left text-rose-400 hover:bg-borderDark flex items-center space-x-2">
+                            <i class="fa-regular fa-flag"></i>
+                            <span>{{ 'feed.report_post' | t:'Báo cáo bài viết' }}</span>
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Nội dung tóm tắt -->
+                <a [routerLink]="['/post', post.slug || post.id]" class="block space-y-2">
+                  <h2 class="text-base sm:text-lg font-bold text-white hover:text-substackOrange transition leading-snug line-clamp-2">
+                    {{ post.title || post.slug }}
+                  </h2>
+                  <p class="text-xs sm:text-sm text-gray-300 line-clamp-3 leading-relaxed">
+                    {{ stripHtml(post.content || post.content_html) }}
+                  </p>
+                </a>
+
+                @if (post.thumbnail_url || post.cover_image) {
+                  <a [routerLink]="['/post', post.slug || post.id]" class="block rounded-xl overflow-hidden aspect-video max-h-72 border border-borderDark bg-darkBg">
+                    <img [src]="post.thumbnail_url || post.cover_image" [alt]="post.title" referrerpolicy="no-referrer" class="w-full h-full object-cover hover:scale-[1.01] transition duration-300" />
+                  </a>
+                }
+
+                <!-- Thanh tương tác -->
+                <div class="pt-3 border-t border-borderDark flex items-center justify-between text-xs text-gray-400">
+                  <div class="flex items-center space-x-3">
+                    <button
+                      type="button"
+                      (click)="toggleLike(post)"
+                      class="flex items-center space-x-1.5 transition py-1 px-2.5 rounded-lg hover:bg-cardBg"
+                      [class.text-substackOrange]="post._liked"
+                      [class.font-bold]="post._liked"
+                    >
+                      <i class="fa-thumbs-up" [class]="post._liked ? 'fa-solid' : 'fa-regular'"></i>
+                      <span>{{ 'feed.like' | t:'Thích' }}</span>
+                      <span class="font-bold ml-0.5 tabular-nums">{{ post._likesCount }}</span>
+                    </button>
+
+                    <button type="button" (click)="toggleComments(post.id)" class="flex items-center space-x-1.5 hover:text-white transition py-1 px-2.5 rounded-lg hover:bg-cardBg">
+                      <i class="fa-regular fa-comment"></i>
+                      <span>{{ 'feed.comment' | t:'Bình luận' }}</span>
+                      <span class="font-bold ml-0.5 tabular-nums">{{ post._commentsCount }}</span>
+                    </button>
+                  </div>
+
+                  <a [routerLink]="['/post', post.slug || post.id]" class="text-substackOrange hover:underline font-medium">
+                    {{ 'feed.read_more' | t:'Đọc toàn bộ →' }}
+                  </a>
+                </div>
+
+                <!-- Hộp bình luận nhanh -->
+                @if (expandedComments()[post.id]) {
+                  <div class="pt-3 border-t border-borderDark space-y-3 bg-darkBg/60 p-3.5 rounded-xl border">
+                    <div class="flex items-center space-x-2">
+                      <input
+                        type="text"
+                        [(ngModel)]="commentDrafts[post.id]"
+                        (keydown.enter)="submitComment(post)"
+                        [placeholder]="'feed.comment_placeholder' | t:'Chia sẻ suy nghĩ của bạn về bài viết...'"
+                        class="flex-1 bg-sidebarBg border border-borderDark rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-substackOrange"
+                      />
+                      <button type="button" (click)="submitComment(post)" class="bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+                        {{ 'common.send' | t:'Gửi' }}
+                      </button>
+                    </div>
+
+                    <div class="space-y-2 max-h-48 overflow-y-auto text-xs">
+                      @for (c of commentsByPost()[post.id] || []; track c.id) {
+                        <div class="bg-cardBg/80 p-2 rounded-lg border border-borderDark/60 flex items-start justify-between gap-2">
+                          <div class="flex items-start space-x-2 min-w-0">
+                            <app-avatar [src]="c.author?.avatar_url" [name]="c.author?.display_name" [handle]="c.author?.handle" sizeClass="w-5 h-5" textClass="text-[9px]" />
+                            <div class="min-w-0">
+                              <span class="font-bold text-white text-[11px]">{{ c.author?.display_name || 'Độc giả' }}: </span>
+                              <span class="text-gray-300 break-words">{{ c.content }}</span>
+                            </div>
+                          </div>
+                          <button type="button" (click)="openReportModal('comment', post.id, c.id)" class="text-rose-400 hover:underline text-[10px] flex-shrink-0">
+                            {{ 'report.submit' | t:'Báo cáo' }}
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                }
+              </article>
+            }
+
+            @if (visibleCount() < allPosts().length) {
+              <div class="text-center pt-2">
+                <button type="button" (click)="loadMore()" class="px-5 py-2 rounded-xl bg-cardBg hover:bg-borderDark border border-borderDark text-xs font-semibold text-gray-200 transition">
+                  Xem thêm bài viết ({{ allPosts().length - visibleCount() }})
+                </button>
+              </div>
+            } @else {
+              <p class="text-center text-xs text-gray-500 py-4">{{ 'feed.end_of_feed' | t:'Bạn đã xem hết bài viết.' }}</p>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Cột phải: Đọc nhiều nhất & Tác giả đề xuất -->
+      <aside class="w-80 hidden lg:block sticky top-20 self-start space-y-6">
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input
+            type="text"
+            [(ngModel)]="sideSearch"
+            (keydown.enter)="onSideSearch()"
+            [placeholder]="'feed.search_posts' | t:'Tìm kiếm bài viết...'"
+            class="w-full bg-sidebarBg border border-borderDark rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-substackOrange transition"
+          />
+        </div>
+
+        <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center space-x-2 mb-3 border-b border-borderDark pb-2.5">
+            <i class="fa-solid fa-fire text-substackOrange text-sm"></i>
+            <h3 class="font-bold text-sm text-white">{{ 'feed.most_read' | t:'Đọc nhiều nhất' }}</h3>
+          </div>
+          <div class="space-y-3.5">
+            @for (p of popularPosts(); track p.id; let idx = $index) {
+              <a [routerLink]="['/post', p.slug || p.id]" class="flex items-start space-x-3 group">
+                <span class="text-base font-extrabold text-gray-600 group-hover:text-substackOrange transition">0{{ idx + 1 }}</span>
+                <div class="flex-1 min-w-0">
+                  <h4 class="text-xs font-semibold text-white group-hover:text-substackOrange transition line-clamp-2 leading-snug">{{ p.title }}</h4>
+                  <span class="text-[10px] text-gray-500 mt-0.5 block tabular-nums">{{ getViews(p) }} {{ 'feed.views' | t:'lượt xem' }}</span>
+                </div>
+              </a>
+            } @empty {
+              <p class="text-xs text-gray-500">{{ 'common.no_data' | t:'Chưa có dữ liệu.' }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3 border-b border-borderDark pb-2">
+            <h3 class="font-bold text-sm text-white">{{ 'feed.suggested_authors' | t:'Tác giả đề xuất' }}</h3>
+          </div>
+          <div class="space-y-3">
+            @for (u of suggestedAuthors().slice(0, 4); track u.id) {
+              <div class="flex items-center justify-between gap-2">
+                <a routerLink="/profile" [queryParams]="{ handle: u.handle }" class="flex items-center space-x-2.5 min-w-0 flex-1">
+                  <app-avatar [src]="u.avatar_url" [name]="u.display_name" [handle]="u.handle" sizeClass="w-8 h-8" textClass="text-[11px]" />
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-bold text-white truncate hover:underline">{{ u.display_name }}</p>
+                    <p class="text-[11px] text-gray-400 truncate">&#64;{{ u.handle }}</p>
+                  </div>
+                </a>
+                @if (!isSelf(u.id)) {
+                  <button
+                    type="button"
+                    (click)="toggleFollow(u.id, u.display_name)"
+                    class="text-[11px] font-semibold px-2.5 py-1 rounded-full border transition whitespace-nowrap"
+                    [class]="follows.isFollowing(u.id) ? 'bg-substackOrange text-white border-substackOrange' : 'bg-cardBg border-borderDark text-substackOrange hover:bg-borderDark'"
+                  >
+                    {{ follows.isFollowing(u.id) ? ('feed.following' | t:'Đang theo dõi') : ('feed.follow' | t:'Theo dõi') }}
+                  </button>
+                }
+              </div>
+            } @empty {
+              <p class="text-xs text-gray-500">{{ 'common.no_data' | t:'Chưa có tác giả đề xuất.' }}</p>
+            }
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Modal Báo cáo -->
+    @if (reportTarget()) {
+      <div class="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+        <div class="bg-sidebarBg border border-borderDark rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-borderDark pb-3">
+            <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+              <i class="fa-regular fa-flag text-rose-400"></i>
+              <span>{{ reportTarget()!.type === 'comment' ? ('feed.report_comment' | t:'Báo cáo bình luận') : ('feed.report_post' | t:'Báo cáo bài viết') }}</span>
+            </h3>
+            <button type="button" (click)="reportTarget.set(null)" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="space-y-3 text-xs">
+            <textarea [(ngModel)]="reportReason" rows="3" placeholder="Mô tả chi tiết vi phạm..." class="w-full bg-darkBg border border-borderDark rounded-xl p-3 text-white focus:outline-none focus:border-substackOrange"></textarea>
+            <div class="flex justify-end gap-2">
+              <button type="button" (click)="reportTarget.set(null)" class="px-4 py-2 rounded-xl bg-cardBg border border-borderDark text-gray-300">{{ 'common.cancel' | t:'Hủy' }}</button>
+              <button type="button" (click)="submitReport()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold">{{ 'report.submit' | t:'Gửi báo cáo' }}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- Modal Lưu ghi chú vào My Notes -->
+    @if (noteTargetPost()) {
+      @let targetPost = noteTargetPost()!;
+      <div class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+          <div class="flex items-center justify-between border-b border-borderDark pb-3">
+            <h3 class="font-bold text-white text-sm">{{ 'feed.save_note_modal_title' | t:'Lưu ghi chú vào My Notes' }}</h3>
+            <button type="button" (click)="noteTargetPost.set(null)" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          <div class="bg-darkBg border border-borderDark rounded-xl p-3 text-xs">
+            <div class="text-[11px] text-substackOrange font-semibold">{{ 'feed.attached_post' | t:'Bài viết đính kèm' }}</div>
+            <div class="font-bold text-white line-clamp-2">{{ targetPost.title }}</div>
+          </div>
+          <textarea [(ngModel)]="noteContent" rows="4" maxlength="280" placeholder="Viết ghi chú cho bài này (có thể để trống)..." class="w-full bg-darkBg border border-borderDark rounded-xl p-3 text-xs text-white focus:outline-none focus:border-substackOrange"></textarea>
+          <input type="url" [(ngModel)]="noteImage" placeholder="Link ảnh tùy chọn (https://...)" class="w-full bg-darkBg border border-borderDark rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-substackOrange" />
+          <div class="flex justify-end gap-2">
+            <button type="button" (click)="noteTargetPost.set(null)" class="px-4 py-2 bg-cardBg text-gray-300 text-xs rounded-xl">{{ 'common.cancel' | t:'Hủy' }}</button>
+            <button type="button" (click)="submitNote()" class="px-5 py-2 bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold rounded-xl">{{ 'feed.save_to_my_notes' | t:'Lưu vào My Notes' }}</button>
+          </div>
+        </div>
+      </div>
+    }
+  `,
+})
+export class HomeComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  readonly follows = inject(FollowsService);
+  private readonly postsService = inject(PostsService);
+  private readonly interactions = inject(InteractionsService);
+  private readonly i18n = inject(I18nService);
+  private readonly toast = inject(ToastService);
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly apiBase = `${environment.apiOrigin.replace(/\/+$/, '')}/api`;
+
+  private lastLang = '';
+
+  feedMode = signal<'for_you' | 'following'>('for_you');
+  selectedCategory = signal<string>('all');
+  categories = signal<any[]>([]);
+  allPosts = signal<any[]>([]);
+  suggestedAuthors = signal<any[]>([]);
+  visibleCount = signal(5);
+  loading = signal(true);
+  errorMsg = signal('');
+
+  openMenuPostId = signal<any>(null);
+  expandedComments = signal<Record<string, boolean>>({});
+  commentsByPost = signal<Record<string, any[]>>({});
+  commentDrafts: Record<string, string> = {};
+
+  reportTarget = signal<{ type: 'post' | 'comment'; postId: number; commentId?: number } | null>(null);
+  reportReason = 'Nội dung spam hoặc quảng cáo trái phép';
+
+  noteTargetPost = signal<any>(null);
+  noteContent = '';
+  noteImage = '';
+  sideSearch = '';
+
+  visiblePosts = computed(() => this.allPosts().slice(0, this.visibleCount()));
+  popularPosts = computed(() =>
+    [...this.allPosts()]
+      .sort((a: any, b: any) => this.getViews(b) - this.getViews(a) || Number(b.id) - Number(a.id))
+      .slice(0, 4)
+  );
+
+  constructor() {
+    effect(() => {
+      const lang = this.i18n.currentLang();
+      if (this.lastLang && lang !== this.lastLang) {
+        this.lastLang = lang;
+        untracked(() => this.loadFeed());
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    this.lastLang = this.i18n.currentLang();
+    this.loadCategories();
+    this.loadFeed();
+    this.loadSuggestedAuthors();
+  }
+
+  @HostListener('document:click')
+  onDocumentClick(): void {
+    if (this.openMenuPostId() !== null) {
+      this.openMenuPostId.set(null);
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    this.openMenuPostId.set(null);
+    this.reportTarget.set(null);
+    this.noteTargetPost.set(null);
+  }
+
+  async loadCategories(): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.http.get<any>(`${this.apiBase}/categories`));
+      if (Array.isArray(res?.data) && res.data.length > 0) {
+        this.categories.set(res.data);
+      }
+    } catch {}
+  }
+
+  loadFeed(): void {
+    this.loading.set(true);
+    this.errorMsg.set('');
+    this.visibleCount.set(5);
+
+    this.postsService
+      .getFeed({
+        feed: this.feedMode(),
+        lang: this.i18n.currentLang(),
+        strictLang: true,
+      })
+      .subscribe({
+        next: (res: any) => {
+          let rows: any[] = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+          if (this.selectedCategory() !== 'all') {
+            rows = rows.filter((p: any) => String(p.category_id) === this.selectedCategory());
+          }
+          const enriched = rows.map((p: any) => ({
+            ...p,
+            _liked: Boolean(p.stats?.user_reaction),
+            _likesCount: Number(p.stats?.reactions_count ?? p.reactions_count ?? p.like_count ?? 0),
+            _commentsCount: Number(p.stats?.comments_count ?? p.comments_count ?? 0),
+          }));
+          this.allPosts.set(enriched);
+          this.loading.set(false);
+          this.follows.syncBatchStats(enriched.map((p: any) => p.author_id).filter(Boolean));
+        },
+        error: (err: any) => {
+          this.errorMsg.set(err?.message || 'Không thể kết nối tới máy chủ bài viết.');
+          this.loading.set(false);
+        },
+      });
+  }
+
+  async loadSuggestedAuthors(): Promise<void> {
+    try {
+      const res = await firstValueFrom(this.http.get<any>(`${this.apiBase}/users/suggested-authors?limit=12`));
+      const list: any[] = Array.isArray(res?.data) ? res.data : [];
+      this.suggestedAuthors.set(list);
+      this.follows.syncBatchStats(list.map((u: any) => u.id));
+    } catch {}
+  }
+
+  switchFeedMode(mode: 'for_you' | 'following'): void {
+    this.feedMode.set(mode);
+    this.loadFeed();
+  }
+
+  selectCategory(catId: string): void {
+    this.selectedCategory.set(catId);
+    this.loadFeed();
+  }
+
+  resetFilter(): void {
+    this.feedMode.set('for_you');
+    this.selectedCategory.set('all');
+    this.loadFeed();
+  }
+
+  loadMore(): void {
+    this.visibleCount.update((c) => c + 5);
+  }
+
+  toggleMenu(postId: any, event: MouseEvent): void {
+    event.stopPropagation();
+    this.openMenuPostId.update((cur) => (cur === postId ? null : postId));
+  }
+
+  isSelf(authorId: any): boolean {
+    const me = this.auth.currentUser();
+    return Boolean(me && String(me.id) === String(authorId));
+  }
+
+  async toggleFollow(authorId: any, authorName?: string): Promise<void> {
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    const isEn = this.i18n.currentLang() === 'en';
+    const name = authorName || (isEn ? 'author' : 'tác giả');
+    try {
+      const res = await this.follows.toggle(authorId);
+      this.toast.show(
+        isEn
+          ? (res.is_following ? `Followed ${name}.` : `Unfollowed ${name}.`)
+          : (res.is_following ? `Đã theo dõi ${name}.` : `Đã bỏ theo dõi ${name}.`),
+        res.is_following ? 'success' : 'info'
+      );
+      if (this.feedMode() === 'following' && !res.is_following) this.loadFeed();
+    } catch (err: any) {
+      this.toast.show(err?.message || 'Không thể cập nhật theo dõi.', 'error');
+    }
+  }
+
+  async toggleLike(post: any): Promise<void> {
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    try {
+      const res = await this.interactions.toggleReaction(post.id, 'like');
+      const data = res?.data || {};
+      post._liked = Boolean(data.my_reaction ?? data.user_reaction ?? res?.action === 'added');
+      if (Number.isFinite(Number(data.total))) post._likesCount = Number(data.total);
+    } catch (err: any) {
+      this.toast.show(err?.message || 'Lỗi thả cảm xúc.', 'error');
+    }
+  }
+
+  async toggleComments(postId: any): Promise<void> {
+    const open = !this.expandedComments()[postId];
+    this.expandedComments.update((m) => ({ ...m, [postId]: open }));
+    if (open) {
+      try {
+        const res = await this.interactions.getComments(postId);
+        const list = Array.isArray(res?.data) ? res.data.slice(-5).reverse() : [];
+        this.commentsByPost.update((m) => ({ ...m, [postId]: list }));
+      } catch {}
+    }
+  }
+
+  async submitComment(post: any): Promise<void> {
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    const content = (this.commentDrafts[post.id] || '').trim();
+    if (!content) return;
+
+    try {
+      const res = await this.interactions.createComment(post.id, content);
+      this.commentDrafts[post.id] = '';
+      const newCmt = res?.data || { id: Date.now(), content, author: this.auth.currentUser() };
+      this.commentsByPost.update((m) => ({ ...m, [post.id]: [newCmt, ...(m[post.id] || [])] }));
+      post._commentsCount = (post._commentsCount || 0) + 1;
+      this.toast.show(this.i18n.currentLang() === 'en' ? 'Comment posted.' : 'Đã gửi bình luận.', 'success');
+    } catch (err: any) {
+      this.toast.show(err?.message || 'Lỗi gửi bình luận.', 'error');
+    }
+  }
+
+  openReportModal(type: 'post' | 'comment', postId: number, commentId?: number): void {
+    this.openMenuPostId.set(null);
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    this.reportTarget.set({ type, postId, commentId });
+  }
+
+  async submitReport(): Promise<void> {
+    const target = this.reportTarget();
+    if (!target || !this.reportReason.trim()) return;
+    try {
+      await this.interactions.createReport({
+        target_type: target.type,
+        target_id: target.type === 'comment' ? Number(target.commentId) : Number(target.postId),
+        post_id: target.postId,
+        comment_id: target.commentId ?? null,
+        reason: this.reportReason.trim(),
+      });
+      this.reportTarget.set(null);
+      this.toast.show('Đã gửi báo cáo vi phạm cho quản trị viên.', 'success');
+    } catch (err: any) {
+      this.toast.show(err?.message || 'Không thể gửi báo cáo.', 'error');
+    }
+  }
+
+  openNoteModal(post: any): void {
+    this.openMenuPostId.set(null);
+    if (!this.auth.isLoggedIn()) {
+      this.router.navigate(['/login']);
+      return;
+    }
+    this.noteTargetPost.set(post);
+    this.noteContent = '';
+    this.noteImage = '';
+  }
+
+  async submitNote(): Promise<void> {
+    const post = this.noteTargetPost();
+    if (!post) return;
+    try {
+      await firstValueFrom(
+        this.http.post(`${this.apiBase}/notes`, {
+          content: this.noteContent.trim(),
+          image_url: this.noteImage.trim() || null,
+          source_post: {
+            id: post.id,
+            title: post.title || '',
+            slug: post.slug || '',
+            author_name: post.author?.display_name || '',
+          },
+        })
+      );
+      this.noteTargetPost.set(null);
+      this.toast.show('Đã lưu ghi chú vào My Notes.', 'success');
+    } catch (err: any) {
+      this.toast.show(err?.error?.message || 'Không lưu được ghi chú.', 'error');
+    }
+  }
+
+  copyPostLink(slug: string): void {
+    this.openMenuPostId.set(null);
+    const url = `${window.location.origin}/post/${encodeURIComponent(slug || '')}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    this.toast.show('Đã sao chép liên kết bài viết.', 'info');
+  }
+
+  onSideSearch(): void {
+    this.router.navigate(['/search'], { queryParams: { q: this.sideSearch.trim() } });
+  }
+
+  private normalizeSlug(v = ''): string {
+    return String(v)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+  }
+
+  getCategoryLabel(cat: any): string {
+    if (!cat) return '';
+    if (this.i18n.currentLang() === 'en') {
+      if (cat.name_en) return String(cat.name_en);
+      return (
+        CATEGORY_EN_MAP[this.normalizeSlug(cat.slug || '')] ||
+        CATEGORY_EN_MAP[this.normalizeSlug(cat.name || '')] ||
+        String(cat.name || cat.slug || '')
+      );
+    }
+    return String(cat.name_vi || cat.name || cat.slug || '');
+  }
+
+  getViews(post: any): number {
+    return Number(post?.stats?.views_count ?? post?.views_count ?? post?.view_count ?? post?.views ?? 0) || 0;
+  }
+
+  stripHtml(html: unknown): string {
+    return String(html || '').replace(/<[^>]*>?/gm, '');
+  }
+
+  formatDate(dateStr: string): string {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+}

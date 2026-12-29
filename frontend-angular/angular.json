@@ -3,7 +3,7 @@
   "version": 1,
   "cli": {
     "packageManager": "npm",
-    "analytics": "a4e38e48-d03d-4734-835f-9b28225c694b"
+    "analytics": false
   },
   "newProjectRoot": "projects",
   "projects": {
@@ -18,9 +18,6 @@
           "builder": "@angular/build:application",
           "options": {
             "browser": "src/main.ts",
-            "polyfills": [
-              "zone.js"
-            ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
@@ -30,14 +27,7 @@
             ],
             "styles": [
               "src/styles.css"
-            ],
-            "security": {
-              "allowedHosts": [
-                "localhost",
-                "127.0.0.1",
-                "mikhangduong.id.vn"
-              ]
-            }
+            ]
           },
           "configurations": {
             "production": {

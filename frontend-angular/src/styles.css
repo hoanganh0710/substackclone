@@ -1,42 +1,113 @@
+/* You can add global styles to this file, and also import other style files */
 @import "tailwindcss";
+@import "@fortawesome/fontawesome-free/css/all.min.css";
 
-:root {
-  --bg-dark: #121212;
-  --bg-sidebar: #181818;
-  --bg-card: #1e1e1e;
-  --accent: #ff6719;
-  --accent-hover: #e05b15;
-  --border-dark: #2a2a2a;
+@theme {
+  --color-darkBg: #121212;
+  --color-sidebarBg: #181818;
+  --color-cardBg: #1e1e1e;
+  --color-borderDark: #2a2a2a;
+  --color-substackOrange: #ff6719;
+  --color-substackOrangeHover: #e05b15;
 }
 
-html.dark,
-html.dark body {
-  background-color: var(--bg-dark);
+body {
+  background-color: #121212;
   color: #e5e7eb;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 
-.bg-darkBg { background-color: var(--bg-dark); }
-.bg-sidebarBg { background-color: var(--bg-sidebar); }
-.bg-cardBg { background-color: var(--bg-card); }
-.border-borderDark { border-color: var(--border-dark); }
-.text-substackOrange { color: var(--accent); }
-.bg-substackOrange { background-color: var(--accent); }
-.hover\:bg-substackOrangeHover:hover { background-color: var(--accent-hover); }
-.border-substackOrange { border-color: var(--accent); }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #121212; }
+::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
 
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
+/* Nội dung bài viết đã sanitize */
+.post-content { color: #e5e7eb; line-height: 1.8; word-break: break-word; }
+.post-content > *:first-child { margin-top: 0; }
+.post-content > *:last-child { margin-bottom: 0; }
+.post-content p { margin: 1rem 0; }
+.post-content h2 { font-size: 1.5rem; line-height: 1.35; font-weight: 800; color: #ffffff; margin: 2rem 0 0.85rem; letter-spacing: -0.015em; }
+.post-content h3 { font-size: 1.15rem; line-height: 1.4; font-weight: 700; color: #ffffff; margin: 1.6rem 0 0.65rem; }
+.post-content ul, .post-content ol { margin: 1rem 0; padding-left: 1.5rem; }
+.post-content ul { list-style: disc; }
+.post-content ol { list-style: decimal; }
+.post-content li { margin: 0.35rem 0; padding-left: 0.15rem; }
+.post-content blockquote { margin: 1.5rem 0; padding: 0.9rem 1.1rem; border-left: 3px solid #ff6719; border-radius: 0 0.75rem 0.75rem 0; background: #181818; color: #d1d5db; font-style: italic; }
+.post-content a { color: #ff6719; text-decoration: underline; text-underline-offset: 2px; }
+.post-content a:hover { color: #e05b15; }
+.post-content strong { color: #ffffff; font-weight: 700; }
+.post-content em { font-style: italic; }
+.post-content u { text-decoration: underline; text-underline-offset: 2px; }
+.post-content img { display: block; max-width: 100%; height: auto; margin: 1.5rem auto; border-radius: 1rem; border: 1px solid #2a2a2a; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); }
+.post-content br { line-height: 1.8; }
+
+.editor-surface { min-height: 320px; cursor: text; }
+.editor-surface:focus { outline: none; }
+.editor-surface:empty:before { content: attr(data-placeholder); color: #6b7280; pointer-events: none; }
+.editor-surface img { cursor: default; }
+
+
+.article-body {
+  font-size: 1.03rem;
+  line-height: 1.82;
+  letter-spacing: 0.004em;
+  color: #e4e4e7;
+  word-break: break-word;
 }
-.scrollbar-none {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.article-body p { margin-bottom: 1.15rem; }
+.article-body h2 { font-size: 1.35rem; font-weight: 800; color: #fff; margin: 1.75rem 0 0.65rem; }
+.article-body h3 { font-size: 1.12rem; font-weight: 700; color: #f4f4f5; margin: 1.35rem 0 0.5rem; }
+.article-body blockquote {
+  border-left: 3px solid #ff6719;
+  padding: 0.6rem 1rem;
+  margin: 1.25rem 0;
+  background: rgba(255, 103, 25, 0.06);
+  border-radius: 0 0.75rem 0.75rem 0;
+  color: #d4d4d8;
+  font-style: italic;
+}
+.article-body a { color: #ff8547; text-decoration: underline; }
+.article-body ul, .article-body ol { padding-left: 1.4rem; margin-bottom: 1.1rem; }
+.article-body ul { list-style: disc; }
+.article-body ol { list-style: decimal; }
+.article-body img { border-radius: 0.85rem; border: 1px solid #2c2c32; margin: 1.25rem auto; max-width: 100%; }
+.article-body pre {
+  background: #0d0d10;
+  border: 1px solid #2c2c32;
+  border-radius: 0.75rem;
+  padding: 0.9rem 1rem;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  margin: 1.15rem 0;
+}
+.article-body code {
+  background: #1e1e22;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.35rem;
+  font-size: 0.9em;
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Ô nhập OTP (từ onboarding.html) */
+.otp-digit {
+  width: 48px;
+  height: 56px;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  border-radius: 12px;
+  background: #121212;
+  border: 1px solid #2a2a2a;
+  color: #ffffff;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
 }
-::-webkit-scrollbar-track { background: var(--bg-dark); }
-::-webkit-scrollbar-thumb { background: #2f2f2f; border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: #464646; }
+.otp-digit:focus {
+  outline: none;
+  border-color: #ff6719;
+  box-shadow: 0 0 0 3px rgba(255, 103, 25, 0.18);
+  transform: translateY(-1px);
+}
+@media (max-width: 420px) {
+  .otp-digit { width: 42px; height: 50px; font-size: 1.15rem; }
+}

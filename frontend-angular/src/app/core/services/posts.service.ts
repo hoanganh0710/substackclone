@@ -15,7 +15,7 @@ export interface FeedQuery {
 @Injectable({ providedIn: 'root' })
 export class PostsService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiOrigin.replace(/\/+$/, '')}/posts`;
+  private readonly baseUrl = `${environment.apiOrigin.replace(/\/+$/, '')}/api/posts`;
 
   private getActiveLang(lang?: string): string {
     const raw = lang || localStorage.getItem('lang') || localStorage.getItem('i18n_lang') || 'vi';

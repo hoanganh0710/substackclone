@@ -60,8 +60,8 @@ export class ViewsService {
 
     try {
       const data = await firstValueFrom(
-        this.http.post<any>(`${this.apiOrigin}/posts/${encodeURIComponent(String(post.id))}/view`, {})
-      );
+  this.http.post<any>(`${this.apiOrigin}/api/posts/${encodeURIComponent(String(post.id))}/view`, {})
+);
       const nextViews =
         data?.views_count ??
         data?.view_count ??

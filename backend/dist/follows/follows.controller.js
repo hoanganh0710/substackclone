@@ -84,7 +84,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], FollowsController.prototype, "following", null);
 exports.FollowsController = FollowsController = __decorate([
-    (0, common_1.Controller)('api/follows'),
+    (0, common_1.Controller)('follows'),
     __metadata("design:paramtypes", [follows_service_1.FollowsService])
 ], FollowsController);
 //# sourceMappingURL=follows.controller.js.map

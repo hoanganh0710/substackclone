@@ -276,7 +276,7 @@ export class ReportsComponent implements OnInit {
   private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
 
   // reports.html gọi /reports/admin, interactions-api.js gọi /api/reports/admin -> ưu tiên /reports, fallback /api/reports
-  private activeBase = `${this.apiOrigin}/reports`;
+  private activeBase = `${this.apiOrigin}/api/reports`;
 
   reports = signal<any[]>([]);
   loading = signal(true);

@@ -126,10 +126,10 @@ export class LangSwitcherComponent {
       this.auth.setSession({ user: { ...user, preferred_language: normalized } });
       try {
         await firstValueFrom(
-          this.http.patch(`${this.apiBase}/users/${encodeURIComponent(String(user.id))}/language`, {
-            preferred_language: normalized,
-          })
-        );
+  this.http.put(`${this.apiBase}/users/${encodeURIComponent(String(user.id))}`, {
+    preferred_language: normalized,
+  })
+);
       } catch {
         // Bỏ qua lỗi mạng khi đồng bộ preference lên server
       }

@@ -292,13 +292,13 @@ export class TagComponent implements OnInit {
     this.loading.set(true);
     const lang = this.i18n.currentLang().slice(0, 2) === 'en' ? 'en' : 'vi';
     const [cats, tags, posts] = await Promise.all([
-      this.fetchFirstOk([`${this.apiOrigin}/api/categories`, `${this.apiOrigin}/categories`]),
-      this.fetchFirstOk([`${this.apiOrigin}/api/tags`, `${this.apiOrigin}/tags`]),
-      this.fetchFirstOk([
-        `${this.apiOrigin}/posts/trending?lang=${encodeURIComponent(lang)}&strict_lang=1`,
-        `${this.apiOrigin}/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`,
-      ]),
-    ]);
+  this.fetchFirstOk([`${this.apiOrigin}/api/categories`]),
+  this.fetchFirstOk([`${this.apiOrigin}/api/tags`]),
+  this.fetchFirstOk([
+    `${this.apiOrigin}/api/posts/trending?lang=${encodeURIComponent(lang)}&strict_lang=1`,
+    `${this.apiOrigin}/api/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`,
+  ]),
+]);
     this.allCategories.set(cats);
     this.allTags.set(tags);
     this.allPosts.set(posts.filter((p: any) => this.matchesLang(p, lang)));

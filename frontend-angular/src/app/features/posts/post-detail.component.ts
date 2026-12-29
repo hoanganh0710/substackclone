@@ -461,7 +461,7 @@ export class PostDetailComponent implements OnInit {
     this.post.set(null);
 
     try {
-      const res = await firstValueFrom(this.http.get<any>(`${this.apiOrigin}/posts`));
+      const res = await firstValueFrom(this.http.get<any>(`${this.apiOrigin}/api/posts`));
       const list: any[] = Array.isArray(res?.data) ? res.data : [];
       const found = list.find((p) => param && (p.slug === param || String(p.id) === String(param))) || null;
 

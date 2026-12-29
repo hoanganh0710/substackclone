@@ -450,11 +450,11 @@ export class ProfileComponent implements OnInit {
       let json: any;
       try {
         json = await firstValueFrom(
-          this.http.get<any>(`${this.apiOrigin}/posts?author_id=${encodeURIComponent(String(user.id))}&status=published`)
-        );
+  this.http.get<any>(`${this.apiOrigin}/api/posts?author_id=${encodeURIComponent(String(user.id))}&status=published`)
+);
       } catch (err: any) {
         if (err?.status === 404) {
-          json = await firstValueFrom(this.http.get<any>(`${this.apiOrigin}/posts`));
+          json = await firstValueFrom(this.http.get<any>(`${this.apiOrigin}/api/posts`));
         } else {
           throw err;
         }

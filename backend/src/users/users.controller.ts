@@ -19,7 +19,7 @@ interface UpdateProfileDto {
   preferred_language?: string;
 }
 
-@Controller('api/users')
+@Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

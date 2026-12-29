@@ -347,10 +347,10 @@ export class SearchComponent implements OnInit {
     this.loading.set(true);
     const lang = this.i18n.currentLang().slice(0, 2) === 'en' ? 'en' : 'vi';
     const [cats, tags, posts] = await Promise.all([
-      this.fetchFirstOk([`${this.apiOrigin}/api/categories`, `${this.apiOrigin}/categories`]),
-      this.fetchFirstOk([`${this.apiOrigin}/api/tags`, `${this.apiOrigin}/tags`]),
-      this.fetchFirstOk([`${this.apiOrigin}/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`]),
-    ]);
+  this.fetchFirstOk([`${this.apiOrigin}/api/categories`]),
+  this.fetchFirstOk([`${this.apiOrigin}/api/tags`]),
+  this.fetchFirstOk([`${this.apiOrigin}/api/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`]),
+]);
 
     const filteredPosts = posts.filter((p: any) => this.matchesLang(p, lang));
     this.allCategories.set(cats);

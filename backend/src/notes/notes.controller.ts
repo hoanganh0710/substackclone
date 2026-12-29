@@ -14,7 +14,7 @@ import {
 import { NotesService } from './notes.service';
 import { CreateNoteDto } from './dto/create-note.dto';
 
-@Controller('api/notes')
+@Controller('notes')
 export class NotesController {
   constructor(private readonly notesService: NotesService) {}
 

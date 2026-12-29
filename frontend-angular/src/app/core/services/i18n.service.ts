@@ -68,7 +68,7 @@ export class I18nService {
 
     try {
       const dict = await firstValueFrom(
-        this.rawHttp.get<Record<string, string>>(`/i18n/${normalized}.json`)
+        this.rawHttp.get<Record<string, string>>(`i18n/${normalized}.json`)
       );
       this.dictionaries.update((all) => ({ ...all, [normalized]: dict }));
       return dict;

@@ -15,7 +15,7 @@ import {
 } from '../auth/jwt-auth.guard';
 import { BloggerRequestsService } from './blogger-requests.service';
 
-@Controller('api/blogger-requests')
+@Controller('blogger-requests')
 @UseGuards(JwtAuthGuard)
 export class BloggerRequestsController {
   constructor(

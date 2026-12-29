@@ -70,7 +70,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], NotesController.prototype, "remove", null);
 exports.NotesController = NotesController = __decorate([
-    (0, common_1.Controller)('api/notes'),
+    (0, common_1.Controller)('notes'),
     __metadata("design:paramtypes", [notes_service_1.NotesService])
 ], NotesController);
 //# sourceMappingURL=notes.controller.js.map

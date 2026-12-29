@@ -70,7 +70,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], BloggerRequestsController.prototype, "reviewRequest", null);
 exports.BloggerRequestsController = BloggerRequestsController = __decorate([
-    (0, common_1.Controller)('api/blogger-requests'),
+    (0, common_1.Controller)('blogger-requests'),
     (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     __metadata("design:paramtypes", [blogger_requests_service_1.BloggerRequestsService])
 ], BloggerRequestsController);

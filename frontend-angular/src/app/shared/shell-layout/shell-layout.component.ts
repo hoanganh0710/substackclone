@@ -11,6 +11,7 @@ export interface ShellUser {
   handle?: string;
   avatar_url?: string | null;
   role?: string;
+  role_id?: number;
 }
 
 export interface ShellNotification {
@@ -23,6 +24,7 @@ export interface ShellNotification {
   report_id?: number | string;
   note?: string;
   message?: string;
+  target_url?: string;
   created_at?: string;
   read?: boolean;
   is_read?: boolean;
@@ -67,7 +69,10 @@ export class ShellLayoutComponent implements OnChanges {
   @Output() markAllNotificationsRead = new EventEmitter<void>();
   @Output() notificationTabChange = new EventEmitter<'all' | 'unread'>();
 
-  readonly notificationsOpen = signal(false);
+  readonly langMenuOpen = signal(false);
+  readonly notifOpen = signal(false);
+  readonly userMenuOpen = signal(false);
+  readonly mobileSidebarOpen = signal(false);
   readonly notifFilter = signal<'all' | 'unread'>('all');
   readonly railSearch = signal('');
 
@@ -105,12 +110,44 @@ export class ShellLayoutComponent implements OnChanges {
     return this.notifFilter() === 'unread' ? list.filter((n) => this.isUnread(n)) : list;
   }
 
+  get userRoleBadge(): string {
+    const u = this.currentUser;
+    if (!u) return 'guest';
+    if (u.role) return String(u.role).toLowerCase();
+    if (u.role_id === 1) return 'admin';
+    if (u.role_id === 2) return 'blogger';
+    return 'user';
+  }
+
+  get isAuthorOrAdmin(): boolean {
+    const role = this.userRoleBadge;
+    return role === 'admin' || role === 'blogger' || this.currentUser?.role_id === 1 || this.currentUser?.role_id === 2;
+  }
+
+  get isAdmin(): boolean {
+    return this.userRoleBadge === 'admin' || this.currentUser?.role_id === 1;
+  }
+
+  setLang(next: ShellLang): void {
+    this.langMenuOpen.set(false);
+    if (next !== this.lang) {
+      this.langChange.emit(next);
+    }
+  }
+
   toggleLang(): void {
+    this.langMenuOpen.set(false);
     this.langChange.emit(this.lang === 'vi' ? 'en' : 'vi');
   }
 
+  toggleMobileSidebar(force?: boolean): void {
+    this.mobileSidebarOpen.update((v) => (typeof force === 'boolean' ? force : !v));
+  }
+
   toggleNotifications(): void {
-    this.notificationsOpen.update((v) => !v);
+    this.langMenuOpen.set(false);
+    this.userMenuOpen.set(false);
+    this.notifOpen.update((v) => !v);
   }
 
   setNotifFilter(tab: 'all' | 'unread'): void {

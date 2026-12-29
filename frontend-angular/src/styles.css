@@ -25,41 +25,18 @@ html.dark body {
 .hover\:bg-substackOrangeHover:hover { background-color: var(--accent-hover); }
 .border-substackOrange { border-color: var(--accent); }
 
-.chip-scroll-mask {
-  mask-image: linear-gradient(to right, #000 92%, transparent 100%);
-  -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
-
-.feed-card {
-  background: #181818;
-  border: 1px solid #262626;
-  border-radius: 16px;
-}
-
-.feed-card:hover {
-  border-color: #363636;
-}
-
-.notif-popover {
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-}
-
-/* Chống lớp backdrop z-[9999] cũ đè lên form đăng nhập */
-.fixed.inset-0.bg-black\/75.z-\[9999\] {
-  z-index: 45 !important;
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
-::-webkit-scrollbar-track {
-  background: var(--bg-dark);
-}
-::-webkit-scrollbar-thumb {
-  background: #2f2f2f;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #444;
-}
+::-webkit-scrollbar-track { background: var(--bg-dark); }
+::-webkit-scrollbar-thumb { background: #2f2f2f; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #464646; }

@@ -22,18 +22,31 @@ export class PostsService {
     return String(raw).toLowerCase().slice(0, 2);
   }
 
-  getFeed({ feed = 'for_you', q = '', seen = [], lang, strictLang = true, categoryIds }: FeedQuery = {}): Observable<any> {
-    let params = new HttpParams()
-      .set('lang', this.getActiveLang(lang))
-      .set('strict_lang', strictLang ? '1' : '0');
-    if (categoryIds && categoryIds.length > 0) params = params.set('categoryIds', categoryIds.join(','));
-
-    if (feed) params = params.set('feed', feed);
-    if (q) params = params.set('q', q);
-    if (seen.length > 0) params = params.set('seen', seen.join(','));
-    
-    
-
+  getFeed(
+    options: {
+      feed?: 'for_you' | 'following' | 'latest';
+      lang?: string;
+      strictLang?: boolean;
+      q?: string;
+      seen?: Array<string | number>;
+      limit?: number;
+      page?: number;
+      categoryIds?: number[];
+    } = {}
+  ): Observable<any> {
+    let params = new HttpParams();
+    if (options.lang) params = params.set('lang', options.lang);
+    if (options.strictLang) params = params.set('strict_lang', '1');
+    if (options.feed) params = params.set('feed', options.feed);
+    if (options.q) params = params.set('q', options.q);
+    if (options.seen && options.seen.length > 0) {
+      params = params.set('seen', options.seen.join(','));
+    }
+    if (options.limit) params = params.set('limit', String(options.limit));
+    if (options.page) params = params.set('page', String(options.page));
+    if (options.categoryIds && options.categoryIds.length > 0) {
+      params = params.set('categoryIds', options.categoryIds.join(','));
+    }
     return this.http.get<any>(this.baseUrl, { params });
   }
 

@@ -40,12 +40,16 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/reports.component').then((m) => m.ReportsComponent),
       },
       {
+        path: 'users',
+        loadComponent: () => import('./features/admin/users.component').then((m) => m.UsersComponent),
+      },
+      {
         path: 'languages',
         loadComponent: () => import('./features/admin/languages.component').then((m) => m.LanguagesComponent),
       },
-      // Sẽ bổ sung path: 'users' sau khi bạn gửi file admin/users.html
     ],
   },
+  
 
   // Khu vực người dùng & tác giả
   {

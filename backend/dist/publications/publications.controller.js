@@ -130,7 +130,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], PublicationsController.prototype, "unsubscribe", null);
 exports.PublicationsController = PublicationsController = __decorate([
-    (0, common_1.Controller)('publications'),
+    (0, common_1.Controller)(),
     __metadata("design:paramtypes", [publications_service_1.PublicationsService])
 ], PublicationsController);
 //# sourceMappingURL=publications.controller.js.map

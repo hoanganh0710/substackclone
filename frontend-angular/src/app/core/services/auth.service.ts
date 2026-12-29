@@ -167,7 +167,8 @@ export class AuthService {
 
   async syncSession(): Promise<User | null> {
     const savedUser = this._user();
-    if (!this._token() || !savedUser) return null;
+    const token = this._token();
+    if (!token || !savedUser) return null;
 
     const identifier = savedUser.id || savedUser.handle;
     if (!identifier) return savedUser;
@@ -178,7 +179,35 @@ export class AuthService {
       );
       const freshUser = res?.user || res?.data;
       if (freshUser && (freshUser.id || freshUser.handle)) {
+        const roleFromId = (id: number): string =>
+          id === 1 ? 'admin' : id === 2 ? 'blogger' : 'user';
+
+        let jwtRole = '';
+        try {
+          const part = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
+          if (part) {
+            const padded = part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=');
+            const payload = JSON.parse(atob(padded));
+            jwtRole = payload?.role
+              ? String(payload.role).toLowerCase()
+              : payload?.role_id != null
+                ? roleFromId(Number(payload.role_id))
+                : '';
+          }
+        } catch {
+          jwtRole = '';
+        }
+
+        const freshRole =
+          freshUser.role_id != null
+            ? roleFromId(Number(freshUser.role_id))
+            : String(freshUser.role || 'user').toLowerCase();
+
         this.setSession({ user: freshUser });
+
+        if (jwtRole && freshRole && jwtRole !== freshRole) {
+          await this.refreshAccessToken();
+        }
       }
       return this._user();
     } catch {

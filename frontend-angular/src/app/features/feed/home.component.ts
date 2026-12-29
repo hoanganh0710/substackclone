@@ -1,4 +1,16 @@
-import { Component, HostListener, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  OnDestroy,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -12,6 +24,16 @@ import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+
+interface FeedSeenState {
+  ids: string[];
+  lastTop: string[];
+  updatedAt: number;
+}
+
+const SEEN_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_STORED_SEEN = 100;
+const MAX_QUERY_SEEN = 60;
 
 const CATEGORY_EN_MAP: Record<string, string> = {
   'cong-nghe-ai': 'Technology & AI',
@@ -79,22 +101,35 @@ const CATEGORY_EN_MAP: Record<string, string> = {
         <!-- Tabs chế độ & Lọc danh mục -->
         <div class="space-y-2.5">
           @if (auth.isLoggedIn()) {
-            <div class="flex items-center gap-2 text-xs">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  (click)="switchFeedMode('for_you')"
+                  class="px-4 py-1.5 rounded-full font-semibold transition"
+                  [class]="feedMode() === 'for_you' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
+                >
+                  {{ 'feed.for_you' | t:'Đề xuất cho bạn' }}
+                </button>
+                <button
+                  type="button"
+                  (click)="switchFeedMode('following')"
+                  class="px-4 py-1.5 rounded-full font-semibold transition"
+                  [class]="feedMode() === 'following' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
+                >
+                  {{ 'feed.following_feed' | t:'Đang theo dõi' }}
+                </button>
+              </div>
+
               <button
                 type="button"
-                (click)="switchFeedMode('for_you')"
-                class="px-4 py-1.5 rounded-full font-semibold transition"
-                [class]="feedMode() === 'for_you' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
+                (click)="refreshFeed()"
+                [disabled]="loading()"
+                class="text-gray-400 hover:text-substackOrange disabled:opacity-50 px-2.5 py-1.5 rounded-lg hover:bg-cardBg transition flex items-center gap-1.5"
+                [title]="'feed.refresh_title' | t:'Làm mới bảng tin'"
               >
-                {{ 'feed.for_you' | t:'Đề xuất cho bạn' }}
-              </button>
-              <button
-                type="button"
-                (click)="switchFeedMode('following')"
-                class="px-4 py-1.5 rounded-full font-semibold transition"
-                [class]="feedMode() === 'following' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
-              >
-                {{ 'feed.following_feed' | t:'Đang theo dõi' }}
+                <i class="fa-solid fa-rotate-right" [class.fa-spin]="loading()"></i>
+                <span class="hidden sm:inline">{{ 'common.refresh' | t:'Làm mới' }}</span>
               </button>
             </div>
           }
@@ -309,11 +344,17 @@ const CATEGORY_EN_MAP: Record<string, string> = {
               </article>
             }
 
-            @if (visibleCount() < allPosts().length) {
-              <div class="text-center pt-2">
-                <button type="button" (click)="loadMore()" class="px-5 py-2 rounded-xl bg-cardBg hover:bg-borderDark border border-borderDark text-xs font-semibold text-gray-200 transition">
-                  Xem thêm bài viết ({{ allPosts().length - visibleCount() }})
-                </button>
+            <!-- Mốc tự động tải thêm khi cuộn tới cuối -->
+            @if (hasMore()) {
+              <div #scrollSentinel class="py-4 flex items-center justify-center text-xs text-gray-400">
+                @if (loadingMore()) {
+                  <span class="flex items-center gap-2">
+                    <i class="fa-solid fa-circle-notch fa-spin text-substackOrange"></i>
+                    <span>{{ 'feed.loading_more' | t:'Đang tải thêm bài viết...' }}</span>
+                  </span>
+                } @else {
+                  <span class="h-2 w-full"></span>
+                }
               </div>
             } @else {
               <p class="text-center text-xs text-gray-500 py-4">{{ 'feed.end_of_feed' | t:'Bạn đã xem hết bài viết.' }}</p>
@@ -434,7 +475,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
     }
   `,
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly follows = inject(FollowsService);
   private readonly postsService = inject(PostsService);
@@ -445,15 +486,20 @@ export class HomeComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly apiBase = `${environment.apiOrigin.replace(/\/+$/, '')}/api`;
 
+  private readonly scrollSentinel = viewChild<ElementRef<HTMLElement>>('scrollSentinel');
+  private readonly pageSize = 5;
   private lastLang = '';
+  private loadMoreTimer: ReturnType<typeof setTimeout> | null = null;
+  private recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
   feedMode = signal<'for_you' | 'following'>('for_you');
   selectedCategory = signal<string>('all');
   categories = signal<any[]>([]);
   allPosts = signal<any[]>([]);
   suggestedAuthors = signal<any[]>([]);
-  visibleCount = signal(5);
+  visibleCount = signal(this.pageSize);
   loading = signal(true);
+  loadingMore = signal(false);
   errorMsg = signal('');
 
   openMenuPostId = signal<any>(null);
@@ -470,6 +516,7 @@ export class HomeComponent implements OnInit {
   sideSearch = '';
 
   visiblePosts = computed(() => this.allPosts().slice(0, this.visibleCount()));
+  hasMore = computed(() => this.visibleCount() < this.allPosts().length);
   popularPosts = computed(() =>
     [...this.allPosts()]
       .sort((a: any, b: any) => this.getViews(b) - this.getViews(a) || Number(b.id) - Number(a.id))
@@ -484,6 +531,22 @@ export class HomeComponent implements OnInit {
         untracked(() => this.loadFeed());
       }
     });
+
+    effect((onCleanup) => {
+      const el = this.scrollSentinel()?.nativeElement;
+      if (!el || typeof IntersectionObserver === 'undefined') return;
+
+      const observer = new IntersectionObserver(
+        (entries: IntersectionObserverEntry[]) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            untracked(() => this.loadMore());
+          }
+        },
+        { rootMargin: '250px 0px', threshold: 0 }
+      );
+      observer.observe(el);
+      onCleanup(() => observer.disconnect());
+    });
   }
 
   ngOnInit(): void {
@@ -491,6 +554,10 @@ export class HomeComponent implements OnInit {
     this.loadCategories();
     this.loadFeed();
     this.loadSuggestedAuthors();
+  }
+
+  ngOnDestroy(): void {
+    this.clearTimers();
   }
 
   @HostListener('document:click')
@@ -516,38 +583,72 @@ export class HomeComponent implements OnInit {
     } catch {}
   }
 
-  loadFeed(): void {
+  loadFeed(retryWithoutSeen = false): void {
+    this.clearTimers();
     this.loading.set(true);
+    this.loadingMore.set(false);
     this.errorMsg.set('');
-    this.visibleCount.set(5);
+    this.visibleCount.set(this.pageSize);
+
+    const seenState = this.readSeenState();
+    const isForYou = this.feedMode() === 'for_you';
+    const seenToSend =
+      isForYou && !retryWithoutSeen ? seenState.ids.slice(-MAX_QUERY_SEEN) : [];
 
     this.postsService
       .getFeed({
         feed: this.feedMode(),
         lang: this.i18n.currentLang(),
         strictLang: true,
+        seen: seenToSend.length > 0 ? seenToSend : undefined,
       })
       .subscribe({
         next: (res: any) => {
           let rows: any[] = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+
+          // Phòng trường hợp backend loại cứng toàn bộ bài trong `seen` và trả về rỗng
+          if (rows.length === 0 && seenToSend.length > 0 && !retryWithoutSeen) {
+            this.writeSeenState({ ids: [], lastTop: seenState.lastTop, updatedAt: Date.now() });
+            this.loadFeed(true);
+            return;
+          }
+
           if (this.selectedCategory() !== 'all') {
             rows = rows.filter((p: any) => String(p.category_id) === this.selectedCategory());
           }
+
           const enriched = rows.map((p: any) => ({
             ...p,
             _liked: Boolean(p.stats?.user_reaction),
             _likesCount: Number(p.stats?.reactions_count ?? p.reactions_count ?? p.like_count ?? 0),
             _commentsCount: Number(p.stats?.comments_count ?? p.comments_count ?? 0),
           }));
-          this.allPosts.set(enriched);
+
+          const ordered = isForYou
+            ? this.rankForYouPosts(enriched, seenState)
+            : this.sortNewestFirst(enriched);
+
+          this.allPosts.set(ordered);
           this.loading.set(false);
-          this.follows.syncBatchStats(enriched.map((p: any) => p.author_id).filter(Boolean));
+
+          if (isForYou && ordered.length > 0) {
+            const unseenCount = ordered.filter((p: any) => !seenState.ids.includes(String(p.id))).length;
+            this.markVisiblePostsAsSeen(true, unseenCount === 0);
+          }
+
+          this.follows.syncBatchStats(ordered.map((p: any) => p.author_id).filter(Boolean));
+          this.scheduleViewportCheck();
         },
         error: (err: any) => {
           this.errorMsg.set(err?.message || 'Không thể kết nối tới máy chủ bài viết.');
           this.loading.set(false);
         },
       });
+  }
+
+  refreshFeed(): void {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.loadFeed();
   }
 
   async loadSuggestedAuthors(): Promise<void> {
@@ -560,6 +661,7 @@ export class HomeComponent implements OnInit {
   }
 
   switchFeedMode(mode: 'for_you' | 'following'): void {
+    if (this.feedMode() === mode) return;
     this.feedMode.set(mode);
     this.loadFeed();
   }
@@ -576,7 +678,157 @@ export class HomeComponent implements OnInit {
   }
 
   loadMore(): void {
-    this.visibleCount.update((c) => c + 5);
+    if (this.loading() || this.loadingMore() || !this.hasMore()) return;
+    this.loadingMore.set(true);
+    this.loadMoreTimer = setTimeout(() => {
+      this.visibleCount.update((c) => Math.min(c + this.pageSize, this.allPosts().length));
+      if (this.feedMode() === 'for_you') {
+        this.markVisiblePostsAsSeen(false, false);
+      }
+      this.loadingMore.set(false);
+      this.scheduleViewportCheck();
+    }, 200);
+  }
+
+  private scheduleViewportCheck(): void {
+    if (!this.hasMore()) return;
+    if (this.recheckTimer) clearTimeout(this.recheckTimer);
+    this.recheckTimer = setTimeout(() => {
+      const el = this.scrollSentinel()?.nativeElement;
+      if (!el || !this.hasMore() || this.loadingMore()) return;
+      const rect = el.getBoundingClientRect();
+      if (rect.top <= window.innerHeight + 250) {
+        this.loadMore();
+      }
+    }, 80);
+  }
+
+  private clearTimers(): void {
+    if (this.loadMoreTimer) {
+      clearTimeout(this.loadMoreTimer);
+      this.loadMoreTimer = null;
+    }
+    if (this.recheckTimer) {
+      clearTimeout(this.recheckTimer);
+      this.recheckTimer = null;
+    }
+  }
+
+  private getSeenStorageKey(): string {
+    const lang = this.i18n.currentLang().slice(0, 2) || 'vi';
+    return `substack_feed_seen_${this.feedMode()}_${lang}_${this.selectedCategory()}`;
+  }
+
+  private readSeenState(): FeedSeenState {
+    try {
+      const raw = localStorage.getItem(this.getSeenStorageKey());
+      if (!raw) return { ids: [], lastTop: [], updatedAt: Date.now() };
+      const parsed = JSON.parse(raw);
+      const updatedAt = Number(parsed?.updatedAt || 0);
+      if (!updatedAt || Date.now() - updatedAt > SEEN_TTL_MS) {
+        return { ids: [], lastTop: [], updatedAt: Date.now() };
+      }
+      return {
+        ids: Array.isArray(parsed?.ids) ? parsed.ids.map(String) : [],
+        lastTop: Array.isArray(parsed?.lastTop) ? parsed.lastTop.map(String) : [],
+        updatedAt,
+      };
+    } catch {
+      return { ids: [], lastTop: [], updatedAt: Date.now() };
+    }
+  }
+
+  private writeSeenState(state: FeedSeenState): void {
+    try {
+      localStorage.setItem(this.getSeenStorageKey(), JSON.stringify(state));
+    } catch {}
+  }
+
+  private markVisiblePostsAsSeen(isInitialLoad: boolean, resetCycle: boolean): void {
+    const currentVisibleIds = this.visiblePosts().map((p: any) => String(p.id));
+    if (currentVisibleIds.length === 0) return;
+
+    const prev = this.readSeenState();
+    const baseIds = resetCycle ? [] : prev.ids;
+    const mergedIds = Array.from(new Set([...baseIds, ...currentVisibleIds])).slice(-MAX_STORED_SEEN);
+
+    this.writeSeenState({
+      ids: mergedIds,
+      lastTop: isInitialLoad ? currentVisibleIds.slice(0, this.pageSize) : prev.lastTop,
+      updatedAt: Date.now(),
+    });
+  }
+
+  private rankForYouPosts(posts: any[], seenState: FeedSeenState): any[] {
+    const allSeen = seenState.ids.length > 0 && posts.every((p: any) => seenState.ids.includes(String(p.id)));
+    const seenSet = allSeen ? new Set<string>() : new Set(seenState.ids);
+    const lastTopSet = new Set(seenState.lastTop);
+    const now = Date.now();
+
+    const scored = posts.map((post: any) => {
+      const id = String(post.id);
+      const ts = new Date(post.published_at || post.created_at || 0).getTime();
+      const ageHours = Number.isNaN(ts) || ts <= 0 ? 24 * 30 : Math.max(0, (now - ts) / 3600000);
+
+      // 1. Độ mới (0 -> 40 điểm, suy giảm dần trong ~14 ngày)
+      const recencyScore = 40 * Math.exp(-ageHours / (24 * 14));
+      // 2. Tương tác (thang log để bài viral cũ không đóng băng top feed)
+      const rawEng = post._likesCount * 3 + post._commentsCount * 5 + this.getViews(post) * 0.2;
+      const engagementScore = Math.log1p(Math.max(0, rawEng)) * 6;
+      // 3. Ưu tiên tác giả đang theo dõi
+      const followBoost = this.follows.isFollowing(post.author_id) ? 8 : 0;
+      // 4. Làm mới giữa các lần reload: ưu tiên bài chưa xem, đẩy nhẹ top cũ xuống
+      const seenBoost = !seenSet.has(id) ? 25 : 0;
+      const repeatTopPenalty = lastTopSet.has(id) ? -18 : 0;
+      // 5. Nhiễu nhẹ để xoay vòng trong cùng nhóm điểm
+      const jitter = Math.random() * 14;
+
+      return {
+        post,
+        score: recencyScore + engagementScore + followBoost + seenBoost + repeatTopPenalty + jitter,
+      };
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    return this.diversifyAuthors(scored.map((x) => x.post));
+  }
+
+  private sortNewestFirst(posts: any[]): any[] {
+    return [...posts].sort((a: any, b: any) => {
+      const ta = new Date(a.published_at || a.created_at || 0).getTime();
+      const tb = new Date(b.published_at || b.created_at || 0).getTime();
+      return tb - ta;
+    });
+  }
+
+  private getAuthorKey(post: any): string {
+    const raw = post?.author_id ?? post?.author?.id ?? post?.author?.handle ?? '';
+    return raw === '' || raw === null || raw === undefined ? '' : String(raw);
+  }
+
+  private diversifyAuthors(posts: any[]): any[] {
+    const remaining = [...posts];
+    const result: any[] = [];
+    let lastAuthor = '';
+
+    while (remaining.length > 0) {
+      let pickIdx = 0;
+      if (lastAuthor) {
+        const limit = Math.min(remaining.length, 6);
+        for (let i = 0; i < limit; i++) {
+          const key = this.getAuthorKey(remaining[i]);
+          if (key && key !== lastAuthor) {
+            pickIdx = i;
+            break;
+          }
+        }
+      }
+      const [picked] = remaining.splice(pickIdx, 1);
+      result.push(picked);
+      lastAuthor = this.getAuthorKey(picked);
+    }
+
+    return result;
   }
 
   toggleMenu(postId: any, event: MouseEvent): void {

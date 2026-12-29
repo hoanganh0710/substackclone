@@ -22,11 +22,13 @@ jobs:
       run:
         working-directory: frontend-angular
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: frontend-angular/package-lock.json
 
       - name: Install dependencies
         run: npm ci
@@ -36,11 +38,18 @@ jobs:
 
       - name: Add SPA fallback (404.html)
         run: |
-          DIST_DIR=$(find dist -maxdepth 3 -name "index.html" -printf '%h\n' | head -n 1)
-          cp "$DIST_DIR/index.html" "$DIST_DIR/404.html"
+          set -euo pipefail
+          INDEX_PATH=$(find dist -type f -name "index.html" | head -n 1)
+          if [ -z "$INDEX_PATH" ]; then
+            echo "Không tìm thấy index.html trong frontend-angular/dist"
+            ls -la dist || true
+            exit 1
+          fi
+          DIST_DIR=$(dirname "$INDEX_PATH")
+          cp "$INDEX_PATH" "$DIST_DIR/404.html"
           echo "DIST_DIR=$DIST_DIR" >> "$GITHUB_ENV"
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: frontend-angular/${{ env.DIST_DIR }}
 

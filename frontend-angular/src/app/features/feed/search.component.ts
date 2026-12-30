@@ -63,15 +63,17 @@ const TAG_EN_MAP: Record<string, string> = {
             type="text"
             [(ngModel)]="queryInput"
             (keydown.enter)="executeSearch()"
-            placeholder="Nhập từ khóa tìm kiếm (tiêu đề, nội dung, tên tác giả)..."
+            [placeholder]="i18n.t('search.input_placeholder', undefined, isEn() ? 'Enter search keywords (title, content, author name)...' : 'Nhập từ khóa tìm kiếm (tiêu đề, nội dung, tên tác giả)...')"
             class="w-full bg-sidebarBg border border-borderDark focus:border-substackOrange rounded-2xl pl-11 pr-24 py-3 text-sm text-white placeholder-gray-500 focus:outline-none shadow-md transition"
           />
           <button type="button" (click)="executeSearch()" class="absolute right-2 top-2 bg-substackOrange hover:bg-substackOrangeHover text-white px-4 py-1.5 rounded-xl text-xs font-semibold transition shadow">
             {{ 'common.search' | t:'Tìm kiếm' }}
           </button>
         </div>
-        @if (queryError()) {
-          <p class="text-xs text-rose-400 font-medium pl-2">{{ queryError() }}</p>
+        @if (queryErrorCode() === 'html') {
+          <p class="text-xs text-rose-400 font-medium pl-2">
+            {{ isEn() ? 'Keywords must not contain HTML tags.' : 'Từ khóa không được chứa mã HTML.' }}
+          </p>
         }
       </div>
 
@@ -79,11 +81,12 @@ const TAG_EN_MAP: Record<string, string> = {
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-gray-400 flex items-center gap-1.5">
-            <i class="fa-solid fa-hashtag text-substackOrange"></i> Thẻ chủ đề (Tags):
+            <i class="fa-solid fa-hashtag text-substackOrange"></i>
+            {{ i18n.t('search.tags_label', undefined, isEn() ? 'Topic tags:' : 'Thẻ chủ đề (Tags):') }}
           </span>
           @if (selectedTagSlug()) {
             <button type="button" (click)="selectTag(null)" class="text-[11px] text-substackOrange hover:underline">
-              {{ i18n.currentLang() === 'en' ? 'Clear tag filter' : 'Xóa bộ lọc tag' }}
+              {{ isEn() ? 'Clear tag filter' : 'Xóa bộ lọc tag' }}
             </button>
           }
         </div>
@@ -94,7 +97,7 @@ const TAG_EN_MAP: Record<string, string> = {
             class="px-3.5 py-1.5 rounded-full border font-medium transition"
             [class]="selectedTagSlug() === null ? 'border-substackOrange bg-substackOrange text-white' : 'border-borderDark bg-cardBg text-gray-300 hover:border-substackOrange'"
           >
-            {{ i18n.currentLang() === 'en' ? 'All' : 'Tất cả' }}
+            {{ i18n.t('common.all', undefined, isEn() ? 'All' : 'Tất cả') }}
           </button>
           @for (t of allTags(); track t.slug) {
             <button
@@ -113,9 +116,11 @@ const TAG_EN_MAP: Record<string, string> = {
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-borderDark pb-3">
         <div class="text-xs text-gray-400 font-medium tabular-nums">
           @if (loading()) {
-            Đang tải dữ liệu...
+            {{ i18n.t('search.loading', undefined, isEn() ? 'Loading data...' : 'Đang tải dữ liệu...') }}
+          } @else if (filteredResults().length === 0) {
+            {{ i18n.t('search.zero_results', undefined, isEn() ? 'No matching posts found' : 'Không tìm thấy bài viết phù hợp') }}
           } @else {
-            Tìm thấy <strong class="text-white">{{ filteredResults().length }}</strong> bài viết phù hợp
+            {{ i18n.t('search.results_count', { count: filteredResults().length }, isEn() ? ('Found ' + filteredResults().length + ' matching posts') : ('Tìm thấy ' + filteredResults().length + ' bài viết phù hợp')) }}
           }
         </div>
 
@@ -123,26 +128,26 @@ const TAG_EN_MAP: Record<string, string> = {
           <div class="flex items-center space-x-1.5">
             <span class="text-gray-500">Tag:</span>
             <select [ngModel]="selectedTagSlug() ?? ''" (ngModelChange)="selectTag($event || null)" class="bg-cardBg border border-borderDark rounded-lg px-2.5 py-1 text-gray-300 focus:outline-none focus:border-substackOrange">
-              <option value="">Tất cả tags</option>
+              <option value="">{{ isEn() ? 'All tags' : 'Tất cả tags' }}</option>
               @for (t of allTags(); track t.slug) {
                 <option [value]="t.slug"># {{ getLocalizedTagName(t) }}</option>
               }
             </select>
           </div>
           <div class="flex items-center space-x-1.5">
-            <span class="text-gray-500">Danh mục:</span>
+            <span class="text-gray-500">{{ isEn() ? 'Category:' : 'Danh mục:' }}</span>
             <select [ngModel]="selectedCategorySlug() ?? ''" (ngModelChange)="selectCategory($event || null)" class="bg-cardBg border border-borderDark rounded-lg px-2.5 py-1 text-gray-300 focus:outline-none focus:border-substackOrange">
-              <option value="">Tất cả danh mục</option>
+              <option value="">{{ i18n.t('common.all_categories', undefined, isEn() ? 'All categories' : 'Tất cả danh mục') }}</option>
               @for (c of activeCategories(); track c.id) {
                 <option [value]="c.slug">{{ getLocalizedCategoryName(c) }}</option>
               }
             </select>
           </div>
           <div class="flex items-center space-x-1.5">
-            <span class="text-gray-500">Sắp xếp:</span>
+            <span class="text-gray-500">{{ i18n.t('search.sort_label', undefined, isEn() ? 'Sort:' : 'Sắp xếp:') }}</span>
             <select [ngModel]="sortBy()" (ngModelChange)="selectSort($event)" class="bg-cardBg border border-borderDark rounded-lg px-2.5 py-1 text-gray-300 focus:outline-none focus:border-substackOrange">
-              <option value="newest">Mới nhất</option>
-              <option value="popular">Đọc nhiều nhất</option>
+              <option value="newest">{{ i18n.t('search.sort_newest', undefined, isEn() ? 'Newest' : 'Mới nhất') }}</option>
+              <option value="popular">{{ i18n.t('search.sort_popular', undefined, isEn() ? 'Most read' : 'Đọc nhiều nhất') }}</option>
             </select>
           </div>
         </div>
@@ -161,18 +166,21 @@ const TAG_EN_MAP: Record<string, string> = {
       } @else if (filteredResults().length === 0) {
         <div class="bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-3">
           <i class="fa-solid fa-magnifying-glass text-2xl text-gray-400"></i>
-          <h3 class="text-sm font-bold text-white">Không tìm thấy bài viết nào</h3>
-          <button type="button" (click)="resetSearch()" class="text-xs text-substackOrange font-medium hover:underline">Xóa bộ lọc và thử lại</button>
+          <h3 class="text-sm font-bold text-white">{{ i18n.t('search.empty_title', undefined, isEn() ? 'No matching posts found' : 'Không tìm thấy bài viết nào') }}</h3>
+          <button type="button" (click)="resetSearch()" class="text-xs text-substackOrange font-medium hover:underline">
+            {{ i18n.t('search.empty_clear', undefined, isEn() ? 'Clear filters and try again' : 'Xóa bộ lọc và thử lại') }}
+          </button>
         </div>
       } @else {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           @for (post of pagedResults(); track post.id) {
             @let cat = getPostCategory(post);
+            @let fallbackAuthor = i18n.t('common.author', undefined, isEn() ? 'Author' : 'Tác giả');
             <div class="bg-sidebarBg border border-borderDark hover:border-gray-600 rounded-2xl p-4 sm:p-5 transition shadow-sm flex flex-col justify-between space-y-3">
               <div class="space-y-3">
                 <div class="flex items-center space-x-2.5">
-                  <app-avatar [src]="post.author?.avatar_url" [name]="post.author?.display_name || 'Tác giả'" [handle]="post.author?.handle" sizeClass="w-7 h-7" textClass="text-[10px]" />
-                  <span class="text-xs font-bold text-white truncate">{{ post.author?.display_name || post.author_name || 'Tác giả' }}</span>
+                  <app-avatar [src]="post.author?.avatar_url" [name]="post.author?.display_name || fallbackAuthor" [handle]="post.author?.handle" sizeClass="w-7 h-7" textClass="text-[10px]" />
+                  <span class="text-xs font-bold text-white truncate">{{ post.author?.display_name || post.author_name || fallbackAuthor }}</span>
                   <span class="text-xs text-gray-500">•</span>
                   <span class="text-[11px] text-gray-400 flex-shrink-0">{{ formatDate(post.published_at || post.created_at) }}</span>
                 </div>
@@ -219,6 +227,8 @@ export class SearchComponent implements OnInit {
   private readonly sanitize = inject(SanitizeService);
   private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
 
+  isEn = computed(() => this.i18n.currentLang().trim().toLowerCase().slice(0, 2) === 'en');
+
   loading = signal(true);
   allCategories = signal<any[]>([]);
   allTags = signal<any[]>([]);
@@ -226,7 +236,7 @@ export class SearchComponent implements OnInit {
 
   queryInput = '';
   activeQuery = signal('');
-  queryError = signal('');
+  queryErrorCode = signal<'' | 'html'>('');
   selectedTagSlug = signal<string | null>(null);
   selectedCategorySlug = signal<string | null>(null);
   sortBy = signal<'newest' | 'popular'>('newest');
@@ -345,12 +355,12 @@ export class SearchComponent implements OnInit {
 
   private async loadData(): Promise<void> {
     this.loading.set(true);
-    const lang = this.i18n.currentLang().slice(0, 2) === 'en' ? 'en' : 'vi';
+    const lang = this.isEn() ? 'en' : 'vi';
     const [cats, tags, posts] = await Promise.all([
-  this.fetchFirstOk([`${this.apiOrigin}/api/categories`]),
-  this.fetchFirstOk([`${this.apiOrigin}/api/tags`]),
-  this.fetchFirstOk([`${this.apiOrigin}/api/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`]),
-]);
+      this.fetchFirstOk([`${this.apiOrigin}/api/categories`]),
+      this.fetchFirstOk([`${this.apiOrigin}/api/tags`]),
+      this.fetchFirstOk([`${this.apiOrigin}/api/posts?lang=${encodeURIComponent(lang)}&strict_lang=1`]),
+    ]);
 
     const filteredPosts = posts.filter((p: any) => this.matchesLang(p, lang));
     this.allCategories.set(cats);
@@ -374,9 +384,9 @@ export class SearchComponent implements OnInit {
   }
 
   executeSearch(): void {
-    this.queryError.set('');
+    this.queryErrorCode.set('');
     if (/<[a-z][\s\S]*>/i.test(this.queryInput)) {
-      this.queryError.set('Từ khóa không được chứa mã HTML.');
+      this.queryErrorCode.set('html');
       return;
     }
     this.activeQuery.set(this.queryInput.trim());
@@ -409,7 +419,7 @@ export class SearchComponent implements OnInit {
   resetSearch(): void {
     this.queryInput = '';
     this.activeQuery.set('');
-    this.queryError.set('');
+    this.queryErrorCode.set('');
     this.selectedTagSlug.set(null);
     this.selectedCategorySlug.set(null);
     this.sortBy.set('newest');
@@ -442,7 +452,7 @@ export class SearchComponent implements OnInit {
 
   getLocalizedCategoryName(cat: any): string {
     if (!cat) return '';
-    if (this.i18n.currentLang() === 'en') {
+    if (this.isEn()) {
       if (cat.name_en) return String(cat.name_en);
       return CATEGORY_EN_MAP[this.normalizeSlug(cat.slug || cat.name || '')] || cat.name;
     }
@@ -451,7 +461,7 @@ export class SearchComponent implements OnInit {
 
   getLocalizedTagName(tag: any): string {
     if (!tag) return '';
-    if (this.i18n.currentLang() === 'en') {
+    if (this.isEn()) {
       if (tag.name_en) return String(tag.name_en);
       return TAG_EN_MAP[this.normalizeSlug(tag.slug || tag.name || '')] || tag.name;
     }

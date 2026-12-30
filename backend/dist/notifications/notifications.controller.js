@@ -21,13 +21,23 @@ let NotificationsController = class NotificationsController {
     constructor(notificationsService) {
         this.notificationsService = notificationsService;
     }
+    resolveUserId(req, headerUserId) {
+        return (req?.user?.id ??
+            req?.user?.sub ??
+            req?.user?.userId ??
+            headerUserId);
+    }
     list(req, headerUserId, lang) {
-        const userId = req?.user?.id ?? req?.user?.sub ?? req?.user?.userId ?? headerUserId;
+        const userId = this.resolveUserId(req, headerUserId);
         return this.notificationsService.getNotifications(userId, lang);
     }
     markAllRead(req, headerUserId) {
-        const userId = req?.user?.id ?? req?.user?.sub ?? req?.user?.userId ?? headerUserId;
+        const userId = this.resolveUserId(req, headerUserId);
         return this.notificationsService.markAllRead(userId);
+    }
+    markRead(id, req, headerUserId) {
+        const userId = this.resolveUserId(req, headerUserId);
+        return this.notificationsService.markRead(userId, id);
     }
 };
 exports.NotificationsController = NotificationsController;
@@ -50,6 +60,16 @@ __decorate([
     __metadata("design:paramtypes", [Object, String]),
     __metadata("design:returntype", void 0)
 ], NotificationsController.prototype, "markAllRead", null);
+__decorate([
+    (0, common_1.Patch)(':id/read'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.OptionalJwtAuthGuard),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Req)()),
+    __param(2, (0, common_1.Headers)('x-user-id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object, String]),
+    __metadata("design:returntype", void 0)
+], NotificationsController.prototype, "markRead", null);
 exports.NotificationsController = NotificationsController = __decorate([
     (0, common_1.Controller)('notifications'),
     __metadata("design:paramtypes", [notifications_service_1.NotificationsService])

@@ -27,8 +27,13 @@ export interface NotificationItem {
   is_read?: boolean;
 }
 
+const READ_ALL_SENTINEL = '__ALL__';
+const MAX_NOTIFICATION_ID_LEN = 191;
+
 @Injectable()
 export class NotificationsService {
+  private tableReadyPromise: Promise<boolean> | null = null;
+
   constructor(private readonly dataSource: DataSource) {}
 
   private parseUserId(raw?: string | number | null): number | null {
@@ -39,6 +44,47 @@ export class NotificationsService {
 
   private isEnglish(langRaw?: string): boolean {
     return String(langRaw || '').trim().toLowerCase().startsWith('en');
+  }
+
+  private toIsoDate(val: unknown): string {
+    if (val == null || val === '') return new Date().toISOString();
+    const d = val instanceof Date ? val : new Date(val as string | number);
+    return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+  }
+
+  private toTimestampKey(val: unknown, fallback: string | number): string {
+    if (val == null || val === '') return String(fallback);
+    const d = val instanceof Date ? val : new Date(val as string | number);
+    if (!Number.isNaN(d.getTime())) return String(d.getTime());
+    return (
+      String(val)
+        .replace(/[^a-zA-Z0-9_-]/g, '')
+        .slice(0, 40) || String(fallback)
+    );
+  }
+
+  private async ensureReadTable(): Promise<boolean> {
+    if (!this.tableReadyPromise) {
+      this.tableReadyPromise = this.dataSource
+        .query(
+          `CREATE TABLE IF NOT EXISTS notification_reads (
+            user_id BIGINT UNSIGNED NOT NULL,
+            notification_id VARCHAR(${MAX_NOTIFICATION_ID_LEN}) NOT NULL,
+            read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (user_id, notification_id)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+        )
+        .then(() => true)
+        .catch((err: any) => {
+          console.error(
+            '[NotificationsService create notification_reads error]',
+            err?.message || err,
+          );
+          this.tableReadyPromise = null;
+          return false;
+        });
+    }
+    return this.tableReadyPromise;
   }
 
   private async safeQuery(sql: string, params: any[]): Promise<Array<any>> {
@@ -54,7 +100,10 @@ export class NotificationsService {
     }
   }
 
-  private toAngularUrl(rawUrl: string | null | undefined, fallback = '/'): string {
+  private toAngularUrl(
+    rawUrl: string | null | undefined,
+    fallback = '/',
+  ): string {
     const val = String(rawUrl || '').trim();
     if (!val) return fallback;
     if (val.startsWith('/')) return val;
@@ -71,43 +120,16 @@ export class NotificationsService {
     return `/${val.replace(/^\/+/, '')}`;
   }
 
-  // Không tạo bảng notifications mới: thông báo kiểm duyệt được suy diễn trực tiếp từ bảng reports
+  // Không tạo bảng notifications mới: thông báo vẫn suy diễn từ các bảng gốc,
+  // chỉ lưu trạng thái đã đọc ở bảng phụ notification_reads.
   async createReportNotification(_input: CreateReportNotificationInput) {
     return { success: true, persisted: false };
   }
 
-  async markAllRead(userIdRaw?: string | number | null) {
-    const userId = this.parseUserId(userIdRaw);
-    if (!userId) return { success: false, unread_count: 0 };
-    return { success: true, unread_count: 0 };
-  }
-
-  async getNotifications(userIdRaw?: string | number | null, langRaw?: string) {
-    const userId = this.parseUserId(userIdRaw);
-    const isEn = this.isEnglish(langRaw);
-
-    if (!userId) {
-      return {
-        success: true,
-        unread_count: 1,
-        data: [
-          {
-            id: 'guest-welcome',
-            type: 'system',
-            actor_name: isEn ? 'System' : 'Hệ thống',
-            actor_handle: 'system',
-            actor_avatar: 'https://i.pravatar.cc/150?u=system',
-            message: isEn
-              ? 'Welcome to Substack. Sign in to view your personal notifications.'
-              : 'Chào mừng bạn đến với Substack. Đăng nhập để xem thông báo cá nhân.',
-            target_url: '/',
-            created_at: new Date().toISOString(),
-            is_read: false,
-          },
-        ] satisfies NotificationItem[],
-      };
-    }
-
+  private async collectUserItems(
+    userId: number,
+    isEn: boolean,
+  ): Promise<NotificationItem[]> {
     const items: NotificationItem[] = [];
 
     // 1. Ai đó follow mình
@@ -121,8 +143,9 @@ export class NotificationsService {
       [userId],
     );
     for (const r of follows) {
+      const timeKey = this.toTimestampKey(r.created_at, r.follower_id);
       items.push({
-        id: `follow-${r.follower_id}-${r.created_at}`,
+        id: `follow-${r.follower_id}-${timeKey}`,
         type: 'follow',
         actor_name: r.display_name || (isEn ? 'User' : 'Người dùng'),
         actor_handle: r.handle || 'user',
@@ -132,7 +155,7 @@ export class NotificationsService {
           `profile.html?handle=${encodeURIComponent(r.handle || '')}`,
           '/profile',
         ),
-        created_at: r.created_at || new Date().toISOString(),
+        created_at: this.toIsoDate(r.created_at),
         is_read: false,
       });
     }
@@ -178,7 +201,7 @@ export class NotificationsService {
           `post-detail.html?slug=${encodeURIComponent(r.slug || '')}`,
           '/',
         ),
-        created_at: r.created_at || new Date().toISOString(),
+        created_at: this.toIsoDate(r.created_at),
         is_read: false,
       });
     }
@@ -213,14 +236,14 @@ export class NotificationsService {
           `post-detail.html?slug=${encodeURIComponent(r.slug || '')}`,
           '/',
         ),
-        created_at: r.created_at || new Date().toISOString(),
+        created_at: this.toIsoDate(r.created_at),
         is_read: false,
       });
     }
 
     // 4. Kết quả xử lý báo cáo cho người báo cáo
     const handledReports = await this.safeQuery(
-      `SELECT r.id, r.status, r.action, r.handle_note, r.handled_at, r.handled_by,
+      `SELECT r.id, r.status, r.action, r.handle_note, r.handled_at, r.created_at, r.handled_by,
               r.target_type, r.target_id,
               u.display_name, u.handle, u.avatar_url,
               p.slug AS post_slug, p.title AS post_title
@@ -233,7 +256,8 @@ export class NotificationsService {
       [userId],
     );
     for (const r of handledReports) {
-      const timeKey = r.handled_at || r.id;
+      const timeRaw = r.handled_at || r.created_at;
+      const timeKey = this.toTimestampKey(timeRaw, r.id);
       const noteText = r.handle_note
         ? isEn
           ? ` — Note: ${r.handle_note}`
@@ -255,17 +279,19 @@ export class NotificationsService {
         actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150?u=admin',
         message: msg,
         target_url: this.toAngularUrl(
-          r.post_slug ? `post-detail.html?slug=${encodeURIComponent(r.post_slug)}` : 'index.html',
+          r.post_slug
+            ? `post-detail.html?slug=${encodeURIComponent(r.post_slug)}`
+            : 'index.html',
           '/',
         ),
-        created_at: r.handled_at || new Date().toISOString(),
+        created_at: this.toIsoDate(timeRaw),
         is_read: false,
       });
     }
 
     // 5. Thông báo chế tài cho tác giả bài viết bị báo cáo
     const penalizedPosts = await this.safeQuery(
-      `SELECT r.id, r.action, r.handle_note, r.handled_at, r.handled_by,
+      `SELECT r.id, r.action, r.handle_note, r.handled_at, r.created_at, r.handled_by,
               p.slug AS post_slug, p.title AS post_title,
               u.display_name, u.handle, u.avatar_url
        FROM reports r
@@ -279,7 +305,8 @@ export class NotificationsService {
       [userId],
     );
     for (const r of penalizedPosts) {
-      const timeKey = r.handled_at || r.id;
+      const timeRaw = r.handled_at || r.created_at;
+      const timeKey = this.toTimestampKey(timeRaw, r.id);
       const postLabel = r.post_title || r.post_slug || `#${r.id}`;
       const noteText = r.handle_note ? ` (${r.handle_note})` : '';
       const msg = isEn
@@ -310,7 +337,7 @@ export class NotificationsService {
         actor_avatar: r.avatar_url || 'https://i.pravatar.cc/150?u=admin',
         message: msg,
         target_url: this.toAngularUrl('my-posts.html', '/my-posts'),
-        created_at: r.handled_at || new Date().toISOString(),
+        created_at: this.toIsoDate(timeRaw),
         is_read: false,
       });
     }
@@ -338,10 +365,150 @@ export class NotificationsService {
     }
 
     items.sort(
-      (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime(),
+      (a, b) =>
+        new Date(b.created_at || 0).getTime() -
+        new Date(a.created_at || 0).getTime(),
     );
 
-    const sliced = items.slice(0, 20);
+    return items;
+  }
+
+  async markRead(
+    userIdRaw?: string | number | null,
+    notificationIdRaw?: string,
+  ) {
+    const userId = this.parseUserId(userIdRaw);
+    const notificationId = String(notificationIdRaw || '')
+      .trim()
+      .slice(0, MAX_NOTIFICATION_ID_LEN);
+    if (!userId || !notificationId) {
+      return { success: false };
+    }
+
+    const ready = await this.ensureReadTable();
+    if (!ready) {
+      return { success: false };
+    }
+
+    try {
+      await this.dataSource.query(
+        `INSERT INTO notification_reads (user_id, notification_id, read_at)
+         VALUES (?, ?, NOW())
+         ON DUPLICATE KEY UPDATE read_at = NOW()`,
+        [userId, notificationId],
+      );
+      return { success: true, id: notificationId };
+    } catch (err: any) {
+      console.error('[NotificationsService markRead error]', err?.message || err);
+      return { success: false };
+    }
+  }
+
+  async markAllRead(userIdRaw?: string | number | null) {
+    const userId = this.parseUserId(userIdRaw);
+    if (!userId) return { success: false, unread_count: 0 };
+
+    const ready = await this.ensureReadTable();
+    if (!ready) {
+      return { success: false, unread_count: 0 };
+    }
+
+    const items = await this.collectUserItems(userId, false);
+    const valuesToInsert: Array<[number, string]> = [
+      [userId, READ_ALL_SENTINEL],
+      ...items.map((item): [number, string] => [
+        userId,
+        item.id.slice(0, MAX_NOTIFICATION_ID_LEN),
+      ]),
+    ];
+
+    const placeholders = valuesToInsert.map(() => '(?, ?, NOW())').join(', ');
+    const params = valuesToInsert.flat();
+
+    try {
+      await this.dataSource.query(
+        `INSERT INTO notification_reads (user_id, notification_id, read_at)
+         VALUES ${placeholders}
+         ON DUPLICATE KEY UPDATE read_at = NOW()`,
+        params,
+      );
+      return { success: true, unread_count: 0 };
+    } catch (err: any) {
+      console.error(
+        '[NotificationsService markAllRead error]',
+        err?.message || err,
+      );
+      return { success: false };
+    }
+  }
+
+  async getNotifications(userIdRaw?: string | number | null, langRaw?: string) {
+    const userId = this.parseUserId(userIdRaw);
+    const isEn = this.isEnglish(langRaw);
+
+    if (!userId) {
+      return {
+        success: true,
+        unread_count: 1,
+        data: [
+          {
+            id: 'guest-welcome',
+            type: 'system',
+            actor_name: isEn ? 'System' : 'Hệ thống',
+            actor_handle: 'system',
+            actor_avatar: 'https://i.pravatar.cc/150?u=system',
+            message: isEn
+              ? 'Welcome to Substack. Sign in to view your personal notifications.'
+              : 'Chào mừng bạn đến với Substack. Đăng nhập để xem thông báo cá nhân.',
+            target_url: '/',
+            created_at: new Date().toISOString(),
+            is_read: false,
+          },
+        ] satisfies NotificationItem[],
+      };
+    }
+
+    const sliced = (await this.collectUserItems(userId, isEn)).slice(0, 20);
+
+    const readIds = new Set<string>();
+    let readAllAtMs = 0;
+
+    if (sliced.length > 0 && (await this.ensureReadTable())) {
+      const queryIds = [
+        READ_ALL_SENTINEL,
+        ...sliced.map((i) => i.id.slice(0, MAX_NOTIFICATION_ID_LEN)),
+      ];
+      const placeholders = queryIds.map(() => '?').join(', ');
+      const readRows = await this.safeQuery(
+        `SELECT notification_id, read_at
+         FROM notification_reads
+         WHERE user_id = ? AND notification_id IN (${placeholders})`,
+        [userId, ...queryIds],
+      );
+
+      for (const row of readRows) {
+        const nid = String(row.notification_id || '');
+        if (nid === READ_ALL_SENTINEL) {
+          const ts = new Date(row.read_at || 0).getTime();
+          if (Number.isFinite(ts) && ts > readAllAtMs) readAllAtMs = ts;
+        } else if (nid) {
+          readIds.add(nid);
+        }
+      }
+    }
+
+    for (const item of sliced) {
+      const key = item.id.slice(0, MAX_NOTIFICATION_ID_LEN);
+      const createdMs = new Date(item.created_at || 0).getTime();
+      const markedOne = readIds.has(key);
+      const markedByAll =
+        item.type !== 'system' &&
+        readAllAtMs > 0 &&
+        Number.isFinite(createdMs) &&
+        createdMs > 0 &&
+        createdMs <= readAllAtMs;
+      item.is_read = markedOne || markedByAll;
+    }
 
     return {
       success: true,

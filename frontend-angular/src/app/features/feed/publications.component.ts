@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -10,6 +10,7 @@ import { ToastService } from '../../core/services/toast.service';
 import { PUBLIC_FALLBACK } from '../../core/interceptors/auth.interceptor';
 import { readImageFile } from '../../shared/components/image-upload.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
+
 
 const PUB_META_KEY = 'publication_category_meta_v1';
 const PUB_CATEGORIES = [
@@ -42,29 +43,32 @@ const PUB_CATEGORIES = [
       <!-- Tabs -->
       <div class="border-b border-borderDark flex space-x-6 text-sm font-semibold overflow-x-auto">
         <button type="button" (click)="activeTab.set('all')" class="pb-3 flex items-center space-x-2 whitespace-nowrap" [class]="activeTab() === 'all' ? 'text-white border-b-2 border-substackOrange' : 'text-gray-400 hover:text-white'">
-          <i class="fa-regular fa-compass"></i><span>Khám phá</span>
+          <i class="fa-regular fa-compass"></i>
+          <span>{{ i18n.t('pub.tab_explore', undefined, isEn() ? 'Explore' : 'Khám phá') }}</span>
           <span class="bg-darkBg px-2 py-0.5 rounded-full text-xs text-gray-400 tabular-nums">{{ explorePool().length }}</span>
         </button>
         <button type="button" (click)="activeTab.set('subscribed')" class="pb-3 flex items-center space-x-2 whitespace-nowrap" [class]="activeTab() === 'subscribed' ? 'text-white border-b-2 border-substackOrange' : 'text-gray-400 hover:text-white'">
-          <i class="fa-regular fa-bell"></i><span>Đang đăng ký</span>
+          <i class="fa-regular fa-bell"></i>
+          <span>{{ i18n.t('pub.tab_subscribed', undefined, isEn() ? 'Subscribed' : 'Đang đăng ký') }}</span>
           <span class="bg-substackOrange/20 text-substackOrange px-2 py-0.5 rounded-full text-xs tabular-nums">{{ subscribedCount() }}</span>
         </button>
         <button type="button" (click)="activeTab.set('mine')" class="pb-3 flex items-center space-x-2 whitespace-nowrap" [class]="activeTab() === 'mine' ? 'text-white border-b-2 border-substackOrange' : 'text-gray-400 hover:text-white'">
-          <i class="fa-solid fa-pen-nib"></i><span>Kênh của tôi</span>
+          <i class="fa-solid fa-pen-nib"></i>
+          <span>{{ i18n.t('pub.tab_mine', undefined, isEn() ? 'My publications' : 'Kênh của tôi') }}</span>
           <span class="bg-darkBg px-2 py-0.5 rounded-full text-xs text-gray-400 tabular-nums">{{ mineCount() }}</span>
         </button>
       </div>
 
       <!-- Filter & Search -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-center gap-2 overflow-x-auto pb-1 text-xs">
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
           <button
             type="button"
             (click)="activeCategory.set('all')"
             class="px-3 py-1.5 rounded-full border font-semibold whitespace-nowrap transition"
             [class]="activeCategory() === 'all' ? 'bg-substackOrange text-white border-substackOrange' : 'bg-sidebarBg text-gray-300 border-borderDark hover:border-substackOrange'"
           >
-            {{ i18n.currentLang() === 'en' ? 'All categories' : 'Tất cả lĩnh vực' }}
+            {{ i18n.t('common.all_categories', undefined, isEn() ? 'All categories' : 'Tất cả lĩnh vực') }}
           </button>
           @for (cat of categories; track cat.slug) {
             <button
@@ -77,13 +81,16 @@ const PUB_CATEGORIES = [
             </button>
           }
         </div>
-        <input
-          type="text"
-          [(ngModel)]="searchKeyword"
-          (ngModelChange)="searchSignal.set($event)"
-          placeholder="Tìm theo tên kênh, lĩnh vực hoặc slug..."
-          class="bg-sidebarBg border border-borderDark rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-substackOrange w-full sm:w-72 flex-shrink-0"
-        />
+        <div class="relative w-full sm:w-80">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-gray-500 text-xs"></i>
+          <input
+            type="text"
+            [(ngModel)]="searchKeyword"
+            (ngModelChange)="searchSignal.set($event)"
+            [placeholder]="i18n.t('pub.search_placeholder', undefined, isEn() ? 'Search by channel name, category or slug...' : 'Tìm theo tên kênh, lĩnh vực hoặc slug...')"
+            class="bg-sidebarBg border border-borderDark rounded-xl pl-8 pr-3.5 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-substackOrange w-full"
+          />
+        </div>
       </div>
 
       <!-- Grid -->
@@ -101,7 +108,7 @@ const PUB_CATEGORIES = [
 
             <div class="bg-sidebarBg border border-borderDark rounded-2xl overflow-hidden flex flex-col">
               @if (pub.cover_url) {
-                <img [src]="pub.cover_url" alt="" (click)="openDetail(pub)" class="w-full h-24 object-cover border-b border-borderDark cursor-pointer" />
+                <img [src]="pub.cover_url" alt="" referrerpolicy="no-referrer" (click)="openDetail(pub)" class="w-full h-24 object-cover border-b border-borderDark cursor-pointer" />
               } @else {
                 <div (click)="openDetail(pub)" class="w-full h-16 bg-gradient-to-r from-substackOrange/20 to-cardBg border-b border-borderDark cursor-pointer"></div>
               }
@@ -110,7 +117,7 @@ const PUB_CATEGORIES = [
                 <div class="flex items-start justify-between gap-3">
                   <div (click)="openDetail(pub)" class="flex items-center gap-3 min-w-0 cursor-pointer group">
                     @if (pub.logo_url) {
-                      <img [src]="pub.logo_url" alt="" class="w-11 h-11 rounded-xl object-cover border border-borderDark flex-shrink-0 bg-darkBg" />
+                      <img [src]="pub.logo_url" alt="" referrerpolicy="no-referrer" class="w-11 h-11 rounded-xl object-cover border border-borderDark flex-shrink-0 bg-darkBg" />
                     } @else {
                       <span class="w-11 h-11 rounded-xl bg-cardBg border border-borderDark text-substackOrange font-bold text-sm flex items-center justify-center flex-shrink-0">
                         {{ (pub.name || 'P').slice(0, 2).toUpperCase() }}
@@ -135,27 +142,39 @@ const PUB_CATEGORIES = [
                       [class]="isSub ? 'bg-cardBg border border-borderDark text-gray-200 hover:bg-borderDark' : 'bg-substackOrange hover:bg-substackOrangeHover text-white'"
                     >
                       <i class="fa-solid mr-1 text-[10px]" [class]="isSub ? 'fa-check' : 'fa-bell'"></i>
-                      {{ isSub ? 'Đã đăng ký' : 'Đăng ký' }}
+                      {{
+                        isSub
+                          ? i18n.t('pub.subscribed', undefined, isEn() ? 'Subscribed' : 'Đã đăng ký')
+                          : i18n.t('pub.subscribe', undefined, isEn() ? 'Subscribe' : 'Đăng ký')
+                      }}
                     </button>
                   } @else {
-                    <span class="px-2.5 py-1 rounded-full bg-cardBg border border-borderDark text-[10px] text-gray-400 font-semibold flex-shrink-0">Kênh của bạn</span>
+                    <span class="px-2.5 py-1 rounded-full bg-cardBg border border-borderDark text-[10px] text-gray-400 font-semibold flex-shrink-0">
+                      {{ isEn() ? 'Your channel' : 'Kênh của bạn' }}
+                    </span>
                   }
                 </div>
 
-                <p class="text-xs text-gray-300 line-clamp-2 flex-1">{{ pub.description || 'Chưa có mô tả cho kênh này.' }}</p>
+                <p class="text-xs text-gray-300 line-clamp-2 flex-1">
+                  {{ pub.description || i18n.t('pub.no_desc', undefined, isEn() ? 'No description for this publication yet.' : 'Chưa có mô tả cho kênh này.') }}
+                </p>
 
                 <div class="pt-3 border-t border-borderDark flex items-center justify-between text-[11px] text-gray-400">
                   <div class="flex items-center gap-3">
-                    <span><strong class="text-white tabular-nums">{{ pub.subscribers_count || 0 }}</strong> người theo dõi</span>
+                    <span>
+                      <strong class="text-white tabular-nums">{{ pub.subscribers_count || 0 }}</strong>
+                      {{ i18n.t('pub.subscribers_label', undefined, isEn() ? 'subscribers' : 'người theo dõi') }}
+                    </span>
                     <span>•</span>
                     <button type="button" (click)="openDetail(pub)" class="hover:text-substackOrange transition">
-                      <strong class="text-white tabular-nums">{{ pub.posts_count || 0 }}</strong> bài viết
+                      <strong class="text-white tabular-nums">{{ pub.posts_count || 0 }}</strong>
+                      {{ i18n.t('pub.posts_label', undefined, isEn() ? 'posts' : 'bài viết') }}
                     </button>
                   </div>
                   @if (owner) {
                     <div class="flex items-center gap-2">
-                      <button type="button" (click)="openModal(pub)" class="text-gray-300 hover:text-substackOrange" title="Sửa"><i class="fa-solid fa-pen"></i></button>
-                      <button type="button" (click)="deleteTarget.set(pub)" class="text-gray-300 hover:text-rose-400" title="Xóa"><i class="fa-solid fa-trash"></i></button>
+                      <button type="button" (click)="openModal(pub)" class="text-gray-300 hover:text-substackOrange" [title]="isEn() ? 'Edit' : 'Sửa'"><i class="fa-solid fa-pen"></i></button>
+                      <button type="button" (click)="deleteTarget.set(pub)" class="text-gray-300 hover:text-rose-400" [title]="isEn() ? 'Delete' : 'Xóa'"><i class="fa-solid fa-trash"></i></button>
                     </div>
                   }
                 </div>
@@ -164,8 +183,8 @@ const PUB_CATEGORIES = [
           } @empty {
             <div class="col-span-full bg-sidebarBg border border-borderDark rounded-2xl p-10 text-center space-y-2">
               <i class="fa-solid fa-layer-group text-3xl text-gray-600"></i>
-              <p class="text-sm font-bold text-white">Chưa có kênh phù hợp</p>
-              <p class="text-xs text-gray-400">Thử đổi lĩnh vực, từ khóa hoặc tạo kênh xuất bản mới.</p>
+              <p class="text-sm font-bold text-white">{{ i18n.t('pub.empty_title', undefined, isEn() ? 'No matching publications' : 'Chưa có kênh phù hợp') }}</p>
+              <p class="text-xs text-gray-400">{{ i18n.t('pub.empty_desc', undefined, isEn() ? 'Try another category, keyword, or create a new publication.' : 'Thử đổi lĩnh vực, từ khóa hoặc tạo kênh xuất bản mới.') }}</p>
             </div>
           }
         </div>
@@ -179,7 +198,13 @@ const PUB_CATEGORIES = [
           <div class="flex items-center justify-between border-b border-borderDark pb-3">
             <h3 class="text-sm font-bold text-white flex items-center gap-2">
               <i class="fa-solid text-substackOrange" [class]="editId ? 'fa-pen' : 'fa-layer-group'"></i>
-              <span>{{ editId ? 'Sửa kênh xuất bản' : 'Tạo kênh xuất bản mới' }}</span>
+              <span>
+                {{
+                  editId
+                    ? (isEn() ? 'Edit publication' : 'Sửa kênh xuất bản')
+                    : i18n.t('pub.modal_create_title', undefined, isEn() ? 'Create new publication' : 'Tạo kênh xuất bản mới')
+                }}
+              </span>
             </h3>
             <button type="button" (click)="modalOpen.set(false)" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
           </div>
@@ -187,11 +212,11 @@ const PUB_CATEGORIES = [
           <form (ngSubmit)="submitPublication()" class="space-y-3 text-xs">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-gray-400 mb-1">Tên kênh *</label>
-                <input type="text" [(ngModel)]="formName" name="formName" (ngModelChange)="onNameChange($event)" required placeholder="VD: Góc Kỹ Thuật Backend" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
+                <label class="block text-gray-400 mb-1">{{ i18n.t('pub.field_name', undefined, isEn() ? 'Publication name *' : 'Tên kênh *') }}</label>
+                <input type="text" [(ngModel)]="formName" name="formName" (ngModelChange)="onNameChange($event)" required [placeholder]="isEn() ? 'e.g. Backend Engineering Notes' : 'VD: Góc Kỹ Thuật Backend'" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
               </div>
               <div>
-                <label class="block text-gray-400 mb-1">Lĩnh vực chính</label>
+                <label class="block text-gray-400 mb-1">{{ i18n.t('pub.field_category', undefined, isEn() ? 'Primary category' : 'Lĩnh vực chính') }}</label>
                 <select [(ngModel)]="formCategorySlug" name="formCategorySlug" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange">
                   @for (cat of categories; track cat.slug) {
                     <option [value]="cat.slug">{{ getCategoryName(cat.slug) }}</option>
@@ -201,53 +226,53 @@ const PUB_CATEGORIES = [
             </div>
 
             <div>
-              <label class="block text-gray-400 mb-1">Slug *</label>
-              <input type="text" [(ngModel)]="formSlug" name="formSlug" required placeholder="VD: goc-ky-thuat-backend" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
+              <label class="block text-gray-400 mb-1">{{ i18n.t('pub.field_slug', undefined, 'Slug *') }}</label>
+              <input type="text" [(ngModel)]="formSlug" name="formSlug" required [placeholder]="isEn() ? 'e.g. backend-engineering-notes' : 'VD: goc-ky-thuat-backend'" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
             </div>
             <div>
-              <label class="block text-gray-400 mb-1">Mô tả</label>
-              <textarea [(ngModel)]="formDescription" name="formDescription" rows="3" placeholder="Giới thiệu ngắn về nội dung kênh..." class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange"></textarea>
+              <label class="block text-gray-400 mb-1">{{ i18n.t('pub.field_desc', undefined, isEn() ? 'Description' : 'Mô tả') }}</label>
+              <textarea [(ngModel)]="formDescription" name="formDescription" rows="3" [placeholder]="isEn() ? 'Short introduction about this publication...' : 'Giới thiệu ngắn về nội dung kênh...'" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange"></textarea>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
-                  <label class="text-gray-400">Logo kênh</label>
+                  <label class="text-gray-400">{{ i18n.t('pub.field_logo', undefined, isEn() ? 'Channel logo' : 'Logo kênh') }}</label>
                   <label class="px-2 py-0.5 rounded-lg bg-cardBg hover:bg-borderDark border border-borderDark text-[11px] text-substackOrange font-semibold cursor-pointer">
                     <i class="fa-solid fa-upload mr-1"></i>Upload
                     <input type="file" accept="image/*" class="hidden" (change)="onUploadImage($event, 'logo')" />
                   </label>
                 </div>
-                <input type="text" [(ngModel)]="formLogoUrl" name="formLogoUrl" placeholder="https://..." class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
+                <input type="text" [(ngModel)]="formLogoUrl" name="formLogoUrl" [placeholder]="isEn() ? 'https://... or uploaded image' : 'https://... hoặc ảnh đã upload'" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
                 @if (formLogoUrl.trim()) {
                   <div class="flex items-center gap-2 pt-0.5">
                     <img [src]="formLogoUrl.trim()" alt="" class="w-10 h-10 rounded-xl object-cover border border-borderDark bg-darkBg" />
-                    <button type="button" (click)="formLogoUrl = ''" class="text-[11px] text-gray-500 hover:text-rose-400">Xóa logo</button>
+                    <button type="button" (click)="formLogoUrl = ''" class="text-[11px] text-gray-500 hover:text-rose-400">{{ isEn() ? 'Remove logo' : 'Xóa logo' }}</button>
                   </div>
                 }
               </div>
 
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between">
-                  <label class="text-gray-400">Ảnh bìa (Cover)</label>
+                  <label class="text-gray-400">{{ i18n.t('pub.field_cover', undefined, isEn() ? 'Cover image' : 'Ảnh bìa (Cover)') }}</label>
                   <label class="px-2 py-0.5 rounded-lg bg-cardBg hover:bg-borderDark border border-borderDark text-[11px] text-substackOrange font-semibold cursor-pointer">
                     <i class="fa-solid fa-upload mr-1"></i>Upload
                     <input type="file" accept="image/*" class="hidden" (change)="onUploadImage($event, 'cover')" />
                   </label>
                 </div>
-                <input type="text" [(ngModel)]="formCoverUrl" name="formCoverUrl" placeholder="https://..." class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
+                <input type="text" [(ngModel)]="formCoverUrl" name="formCoverUrl" [placeholder]="isEn() ? 'https://... or uploaded image' : 'https://... hoặc ảnh đã upload'" class="w-full bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
                 @if (formCoverUrl.trim()) {
                   <div class="flex items-center gap-2 pt-0.5">
                     <img [src]="formCoverUrl.trim()" alt="" class="w-16 h-10 rounded-lg object-cover border border-borderDark bg-darkBg" />
-                    <button type="button" (click)="formCoverUrl = ''" class="text-[11px] text-gray-500 hover:text-rose-400">Xóa bìa</button>
+                    <button type="button" (click)="formCoverUrl = ''" class="text-[11px] text-gray-500 hover:text-rose-400">{{ isEn() ? 'Remove cover' : 'Xóa bìa' }}</button>
                   </div>
                 }
               </div>
             </div>
 
             <div class="flex justify-end gap-2 pt-3 border-t border-borderDark">
-              <button type="button" (click)="modalOpen.set(false)" class="px-4 py-2 rounded-xl bg-cardBg border border-borderDark text-gray-300">Hủy</button>
-              <button type="submit" [disabled]="saving()" class="px-5 py-2 rounded-xl bg-substackOrange hover:bg-substackOrangeHover disabled:opacity-50 text-white font-semibold">Lưu kênh</button>
+              <button type="button" (click)="modalOpen.set(false)" class="px-4 py-2 rounded-xl bg-cardBg border border-borderDark text-gray-300">{{ i18n.t('common.cancel', undefined, isEn() ? 'Cancel' : 'Hủy') }}</button>
+              <button type="submit" [disabled]="saving()" class="px-5 py-2 rounded-xl bg-substackOrange hover:bg-substackOrangeHover disabled:opacity-50 text-white font-semibold">{{ i18n.t('pub.save_btn', undefined, isEn() ? 'Save publication' : 'Lưu kênh') }}</button>
             </div>
           </form>
         </div>
@@ -259,28 +284,29 @@ const PUB_CATEGORIES = [
       <div class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden shadow-2xl">
           <div class="flex items-center justify-between px-5 py-3.5 border-b border-borderDark">
-            <h3 class="text-sm font-bold text-white truncate">{{ detailData()?.publication?.name || 'Chi tiết kênh' }}</h3>
+            <h3 class="text-sm font-bold text-white truncate">{{ detailData()?.publication?.name || i18n.t('pub.detail_title', undefined, isEn() ? 'Publication details' : 'Chi tiết kênh') }}</h3>
             <button type="button" (click)="detailOpen.set(false)" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="p-5 overflow-y-auto space-y-4 text-xs">
             @if (detailLoading()) {
-              <div class="py-8 text-center text-gray-400">Đang tải bài viết của kênh...</div>
+              <div class="py-8 text-center text-gray-400">{{ isEn() ? 'Loading publication posts...' : 'Đang tải bài viết của kênh...' }}</div>
             } @else if (detailData()) {
               @let pub = detailData()!.publication;
               @let detailPosts = detailData()!.posts;
               @if (pub.cover_url) {
-                <img [src]="pub.cover_url" alt="" class="w-full h-32 object-cover rounded-xl border border-borderDark" />
+                <img [src]="pub.cover_url" alt="" referrerpolicy="no-referrer" class="w-full h-32 object-cover rounded-xl border border-borderDark" />
               }
               <div class="flex items-center gap-3 pb-4 border-b border-borderDark">
                 <div class="min-w-0">
                   <h4 class="text-base font-bold text-white truncate">{{ pub.name }}</h4>
                   <p class="text-[11px] text-gray-400">
                     <span class="text-substackOrange font-semibold">{{ getCategoryName(inferCategorySlug(pub)) }}</span>
-                    • /{{ pub.slug }} • Chủ kênh: <span class="text-gray-200">{{ pub.owner_name || 'Tác giả' }}</span>
+                    • /{{ pub.slug }} • {{ isEn() ? 'Owner:' : 'Chủ kênh:' }}
+                    <span class="text-gray-200">{{ pub.owner_name || (isEn() ? 'Author' : 'Tác giả') }}</span>
                   </p>
                   <p class="text-[11px] text-gray-400 mt-0.5">
-                    <strong class="text-white">{{ pub.subscribers_count || 0 }}</strong> người theo dõi •
-                    <strong class="text-white">{{ detailPosts.length }}</strong> bài viết
+                    <strong class="text-white">{{ pub.subscribers_count || 0 }}</strong> {{ i18n.t('pub.subscribers_label', undefined, isEn() ? 'subscribers' : 'người theo dõi') }} •
+                    <strong class="text-white">{{ detailPosts.length }}</strong> {{ i18n.t('pub.posts_label', undefined, isEn() ? 'posts' : 'bài viết') }}
                   </p>
                 </div>
               </div>
@@ -288,11 +314,11 @@ const PUB_CATEGORIES = [
                 <p class="text-gray-300 leading-relaxed">{{ pub.description }}</p>
               }
               <div class="space-y-2.5">
-                <h5 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Bài viết đã xuất bản</h5>
+                <h5 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">{{ isEn() ? 'Published posts' : 'Bài viết đã xuất bản' }}</h5>
                 @for (p of detailPosts; track p.id) {
                   <a [routerLink]="['/post', p.slug || p.id]" (click)="detailOpen.set(false)" class="flex items-center gap-3 p-3 rounded-xl bg-darkBg border border-borderDark hover:border-substackOrange transition">
                     @if (p.thumbnail_url || p.cover_image) {
-                      <img [src]="p.thumbnail_url || p.cover_image" class="w-16 h-12 rounded-lg object-cover flex-shrink-0" />
+                      <img [src]="p.thumbnail_url || p.cover_image" referrerpolicy="no-referrer" class="w-16 h-12 rounded-lg object-cover flex-shrink-0" />
                     } @else {
                       <div class="w-16 h-12 rounded-lg bg-cardBg flex items-center justify-center text-gray-500 flex-shrink-0"><i class="fa-regular fa-newspaper"></i></div>
                     }
@@ -303,11 +329,13 @@ const PUB_CATEGORIES = [
                     <i class="fa-solid fa-chevron-right text-gray-600 text-[10px]"></i>
                   </a>
                 } @empty {
-                  <div class="bg-darkBg border border-borderDark rounded-xl p-6 text-center text-gray-500">Kênh này chưa có bài viết đã xuất bản.</div>
+                  <div class="bg-darkBg border border-borderDark rounded-xl p-6 text-center text-gray-500">
+                    {{ isEn() ? 'This publication has no published posts yet.' : 'Kênh này chưa có bài viết đã xuất bản.' }}
+                  </div>
                 }
               </div>
             } @else {
-              <div class="py-8 text-center text-rose-400">Không tải được danh sách bài viết của kênh.</div>
+              <div class="py-8 text-center text-rose-400">{{ isEn() ? 'Could not load posts for this publication.' : 'Không tải được danh sách bài viết của kênh.' }}</div>
             }
           </div>
         </div>
@@ -318,11 +346,14 @@ const PUB_CATEGORIES = [
     @if (deleteTarget()) {
       <div class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4">
-          <h3 class="text-base font-bold text-white">Xác nhận xóa kênh</h3>
-          <p class="text-xs text-gray-300">Bạn có chắc muốn xóa kênh <strong class="text-white">"{{ deleteTarget().name }}"</strong>?</p>
+          <h3 class="text-base font-bold text-white">{{ isEn() ? 'Confirm delete publication' : 'Xác nhận xóa kênh' }}</h3>
+          <p class="text-xs text-gray-300">
+            {{ isEn() ? 'Are you sure you want to delete' : 'Bạn có chắc muốn xóa kênh' }}
+            <strong class="text-white">"{{ deleteTarget().name }}"</strong>?
+          </p>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" (click)="deleteTarget.set(null)" class="px-4 py-2 bg-cardBg border border-borderDark text-gray-300 text-xs rounded-xl">Hủy</button>
-            <button type="button" (click)="confirmDelete()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl">Xóa</button>
+            <button type="button" (click)="deleteTarget.set(null)" class="px-4 py-2 bg-cardBg border border-borderDark text-gray-300 text-xs rounded-xl">{{ i18n.t('common.cancel', undefined, isEn() ? 'Cancel' : 'Hủy') }}</button>
+            <button type="button" (click)="confirmDelete()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl">{{ isEn() ? 'Delete' : 'Xóa' }}</button>
           </div>
         </div>
       </div>
@@ -335,9 +366,11 @@ export class PublicationsComponent implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly apiBase = `${environment.apiOrigin.replace(/\/+$/, '')}/api`;
 
   readonly categories = PUB_CATEGORIES;
+  isEn = computed(() => this.i18n.currentLang().trim().toLowerCase().slice(0, 2) === 'en');
 
   activeTab = signal<'all' | 'subscribed' | 'mine'>('all');
   activeCategory = signal<string>('all');
@@ -437,7 +470,10 @@ export class PublicationsComponent implements OnInit {
         } catch {}
       }
     } catch (err: any) {
-      this.toast.show(err?.error?.message || 'Không tải được danh sách kênh xuất bản.', 'error');
+      this.toast.show(
+        err?.error?.message || (this.isEn() ? 'Could not load publications.' : 'Không tải được danh sách kênh xuất bản.'),
+        'error'
+      );
       this.publications.set([]);
     } finally {
       this.loading.set(false);
@@ -477,9 +513,17 @@ export class PublicationsComponent implements OnInit {
         return next;
       });
       pub.subscribers_count = Math.max(0, Number(pub.subscribers_count || 0) + (currentlySub ? -1 : 1));
-      this.toast.show(currentlySub ? 'Đã hủy đăng ký kênh.' : 'Đã đăng ký kênh!', 'success');
+      this.toast.show(
+        this.isEn()
+          ? (currentlySub ? 'Unsubscribed from publication.' : 'Subscribed to publication!')
+          : (currentlySub ? 'Đã hủy đăng ký kênh.' : 'Đã đăng ký kênh!'),
+        'success'
+      );
     } catch (err: any) {
-      this.toast.show(err?.error?.message || 'Không cập nhật được đăng ký kênh.', 'error');
+      this.toast.show(
+        err?.error?.message || (this.isEn() ? 'Could not update subscription.' : 'Không cập nhật được đăng ký kênh.'),
+        'error'
+      );
     }
   }
 
@@ -517,25 +561,81 @@ export class PublicationsComponent implements OnInit {
     const file = input.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith('image/')) {
+      this.toast.show(
+        this.isEn() ? 'Please select a valid image file.' : 'Vui lòng chọn file ảnh hợp lệ.',
+        'warning'
+      );
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.toast.show(
+        this.isEn() ? 'Image must be 5MB or smaller.' : 'Ảnh tối đa 5MB.',
+        'warning'
+      );
+      input.value = '';
+      return;
+    }
+
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('folder', `publications/${kind}`);
-      let finalUrl = '';
-      try {
-        const res = await firstValueFrom(this.http.post<any>(`${this.apiBase}/upload`, formData));
-        finalUrl = res?.url || res?.data?.url || res?.path || '';
-      } catch {}
-      if (!finalUrl) {
-        finalUrl = await readImageFile(file, 2);
-      }
-      if (kind === 'logo') this.formLogoUrl = finalUrl;
-      else this.formCoverUrl = finalUrl;
-      this.toast.show(kind === 'logo' ? 'Đã tải logo.' : 'Đã tải ảnh bìa.', 'success');
+      const maxDim = kind === 'logo' ? 300 : 960;
+      const dataUrl = await this.compressImageToDataUrl(file, maxDim, 0.8);
+      if (kind === 'logo') this.formLogoUrl = dataUrl;
+      else this.formCoverUrl = dataUrl;
+      this.cdr.detectChanges();
+      this.toast.show(
+        this.isEn()
+          ? (kind === 'logo' ? 'Logo loaded.' : 'Cover image loaded.')
+          : (kind === 'logo' ? 'Đã tải logo.' : 'Đã tải ảnh bìa.'),
+        'success'
+      );
     } catch (err: any) {
-      this.toast.show(err?.message || 'Upload ảnh thất bại.', 'error');
+      this.toast.show(
+        err?.message || (this.isEn() ? 'Image upload failed.' : 'Upload ảnh thất bại.'),
+        'error'
+      );
+    } finally {
       input.value = '';
     }
+  }
+
+  private compressImageToDataUrl(file: File, maxSize: number, quality: number): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > height && width > maxSize) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          } else if (height > maxSize) {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Canvas context unavailable.'));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const mime = file.type === 'image/png' ? 'image/webp' : 'image/jpeg';
+          resolve(canvas.toDataURL(mime, quality));
+        };
+        img.onerror = () =>
+          reject(new Error(this.isEn() ? 'Could not read image.' : 'Không đọc được file ảnh.'));
+        img.src = String(reader.result || '');
+      };
+      reader.onerror = () =>
+        reject(new Error(this.isEn() ? 'Could not read file.' : 'Không đọc được file ảnh.'));
+      reader.readAsDataURL(file);
+    });
   }
 
   async submitPublication(): Promise<void> {
@@ -545,7 +645,10 @@ export class PublicationsComponent implements OnInit {
     const name = this.formName.trim();
     const slug = this.formSlug.trim() || this.toSlug(name);
     if (!name || !slug) {
-      this.toast.show('Vui lòng nhập tên kênh và slug.', 'warning');
+      this.toast.show(
+        this.isEn() ? 'Please enter publication name and slug.' : 'Vui lòng nhập tên kênh và slug.',
+        'warning'
+      );
       return;
     }
 
@@ -568,10 +671,18 @@ export class PublicationsComponent implements OnInit {
       const savedId = this.editId || res?.data?.id || res?.id;
       if (savedId) this.saveCategoryMeta(String(savedId), this.formCategorySlug);
       this.modalOpen.set(false);
-      this.toast.show(this.editId ? 'Đã cập nhật kênh.' : 'Đã tạo kênh mới.', 'success');
+      this.toast.show(
+        this.isEn()
+          ? (this.editId ? 'Publication updated.' : 'Publication created.')
+          : (this.editId ? 'Đã cập nhật kênh.' : 'Đã tạo kênh mới.'),
+        'success'
+      );
       await this.loadPublications();
     } catch (err: any) {
-      this.toast.show(err?.error?.message || 'Không lưu được kênh xuất bản.', 'error');
+      this.toast.show(
+        err?.error?.message || (this.isEn() ? 'Could not save publication.' : 'Không lưu được kênh xuất bản.'),
+        'error'
+      );
     } finally {
       this.saving.set(false);
     }
@@ -584,10 +695,13 @@ export class PublicationsComponent implements OnInit {
 
     try {
       await firstValueFrom(this.http.delete(`${this.apiBase}/publications/${encodeURIComponent(String(target.id))}`));
-      this.toast.show('Đã xóa kênh.', 'success');
+      this.toast.show(this.isEn() ? 'Publication deleted.' : 'Đã xóa kênh.', 'success');
       await this.loadPublications();
     } catch (err: any) {
-      this.toast.show(err?.error?.message || 'Không thể xóa kênh.', 'error');
+      this.toast.show(
+        err?.error?.message || (this.isEn() ? 'Could not delete publication.' : 'Không thể xóa kênh.'),
+        'error'
+      );
     }
   }
 
@@ -643,8 +757,8 @@ export class PublicationsComponent implements OnInit {
 
   getCategoryName(slug: string): string {
     const found = PUB_CATEGORIES.find((c) => c.slug === slug);
-    if (!found) return this.i18n.currentLang() === 'en' ? 'Technology & Software' : 'Công nghệ & Phần mềm';
-    return this.i18n.currentLang() === 'en' ? found.name_en : found.name;
+    if (!found) return this.isEn() ? 'Technology & Software' : 'Công nghệ & Phần mềm';
+    return this.isEn() ? found.name_en : found.name;
   }
 
   private toSlug(str: string): string {

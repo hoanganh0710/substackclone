@@ -1,5 +1,6 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, computed, inject, input, model } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { I18nService } from '../../core/services/i18n.service';
 
 @Component({
   selector: 'app-pagination',
@@ -9,8 +10,10 @@ import { FormsModule } from '@angular/forms';
       <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-sidebarBg border border-borderDark rounded-2xl px-4 py-3 text-xs text-gray-400">
         <div class="flex items-center gap-2">
           <span>
-            Hiển thị <strong class="text-white tabular-nums">{{ startItem() }}–{{ endItem() }}</strong>
-            / <strong class="text-white tabular-nums">{{ totalItems() }}</strong>
+            {{ isEn() ? 'Showing' : 'Hiển thị' }}
+            <strong class="text-white tabular-nums">{{ startItem() }}–{{ endItem() }}</strong>
+            {{ isEn() ? 'of' : '/' }}
+            <strong class="text-white tabular-nums">{{ totalItems() }}</strong>
           </span>
           <select
             [ngModel]="pageSize()"
@@ -18,7 +21,7 @@ import { FormsModule } from '@angular/forms';
             class="bg-darkBg border border-borderDark rounded-lg px-2 py-1 text-gray-200 focus:outline-none focus:border-substackOrange"
           >
             @for (opt of pageSizeOptions(); track opt) {
-              <option [ngValue]="opt">{{ opt }} / trang</option>
+              <option [ngValue]="opt">{{ opt }} / {{ isEn() ? 'page' : 'trang' }}</option>
             }
           </select>
         </div>
@@ -66,6 +69,9 @@ import { FormsModule } from '@angular/forms';
   `,
 })
 export class PaginationComponent {
+  private readonly i18n = inject(I18nService);
+  isEn = computed(() => this.i18n.currentLang().trim().toLowerCase().slice(0, 2) === 'en');
+
   totalItems = input.required<number>();
   currentPage = model<number>(1);
   pageSize = model<number>(10);

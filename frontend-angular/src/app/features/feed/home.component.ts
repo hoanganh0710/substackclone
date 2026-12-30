@@ -31,6 +31,13 @@ interface FeedSeenState {
   updatedAt: number;
 }
 
+interface RankedAuthor {
+  user: any;
+  score: number;
+  postsCount: number;
+  followersCount: number;
+}
+
 const SEEN_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_STORED_SEEN = 100;
 const MAX_QUERY_SEEN = 60;
@@ -66,14 +73,14 @@ const CATEGORY_EN_MAP: Record<string, string> = {
         <!-- Guest Banner -->
         @if (!auth.isLoggedIn()) {
           <div class="bg-gradient-to-r from-emerald-900/80 via-emerald-800/80 to-teal-900/80 border border-emerald-600/30 rounded-2xl p-5 sm:p-6 text-center text-white shadow-xl">
-            <h2 class="text-xl sm:text-2xl font-bold mb-2">{{ 'feed.guest_title' | t:'Khám phá góc nhìn độc lập & tri thức chuyên sâu' }}</h2>
-            <p class="text-xs sm:text-sm text-emerald-100 max-w-md mx-auto mb-4">{{ 'feed.guest_desc' | t:'Tham gia cộng đồng tác giả và độc giả để theo dõi các bài viết chất lượng.' }}</p>
+            <h2 class="text-xl sm:text-2xl font-bold mb-2">{{ 'feed.guest_title' | t:(isEn() ? 'Discover independent perspectives & deep knowledge' : 'Khám phá góc nhìn độc lập & tri thức chuyên sâu') }}</h2>
+            <p class="text-xs sm:text-sm text-emerald-100 max-w-md mx-auto mb-4">{{ 'feed.guest_desc' | t:(isEn() ? 'Join the community of writers and readers to follow quality articles.' : 'Tham gia cộng đồng tác giả và độc giả để theo dõi các bài viết chất lượng.') }}</p>
             <div class="flex items-center justify-center gap-3">
               <a routerLink="/register" class="bg-substackOrange hover:bg-substackOrangeHover text-white font-medium px-5 py-2 rounded-full transition shadow text-sm">
-                {{ 'feed.start_writing' | t:'Bắt đầu viết trên Substack' }}
+                {{ 'feed.start_writing' | t:(isEn() ? 'Start writing on Substack' : 'Bắt đầu viết trên Substack') }}
               </a>
               <a routerLink="/login" class="bg-cardBg/80 hover:bg-cardBg text-white font-medium px-5 py-2 rounded-full transition border border-borderDark text-sm">
-                {{ 'auth.login' | t:'Đăng nhập' }}
+                {{ 'header.login' | t:(isEn() ? 'Sign in' : 'Đăng nhập') }}
               </a>
             </div>
           </div>
@@ -89,11 +96,11 @@ const CATEGORY_EN_MAP: Record<string, string> = {
               sizeClass="w-9 h-9"
             />
             <a routerLink="/post-editor" [queryParams]="{ new: 'true' }" class="flex-1 bg-darkBg border border-borderDark hover:border-gray-500 rounded-full px-4 py-2 text-gray-400 text-xs sm:text-sm transition">
-              {{ 'feed.composer_placeholder' | t:'Hôm nay bạn muốn chia sẻ điều gì đến cộng đồng?' }}
+              {{ 'feed.composer_placeholder' | t:(isEn() ? 'What would you like to share with the community today?' : 'Hôm nay bạn muốn chia sẻ điều gì đến cộng đồng?') }}
             </a>
             <a routerLink="/post-editor" [queryParams]="{ new: 'true' }" class="bg-substackOrange hover:bg-substackOrangeHover text-white p-2 sm:px-3 sm:py-2 rounded-full transition text-xs flex items-center space-x-1">
               <i class="fa-solid fa-pen"></i>
-              <span class="hidden sm:inline">{{ 'feed.compose' | t:'Soạn thảo' }}</span>
+              <span class="hidden sm:inline">{{ 'feed.compose' | t:(isEn() ? 'Write' : 'Soạn thảo') }}</span>
             </a>
           </div>
         }
@@ -109,7 +116,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                   class="px-4 py-1.5 rounded-full font-semibold transition"
                   [class]="feedMode() === 'for_you' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
                 >
-                  {{ 'feed.for_you' | t:'Đề xuất cho bạn' }}
+                  {{ 'feed.for_you' | t:(isEn() ? 'For you' : 'Đề xuất cho bạn') }}
                 </button>
                 <button
                   type="button"
@@ -117,7 +124,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                   class="px-4 py-1.5 rounded-full font-semibold transition"
                   [class]="feedMode() === 'following' ? 'bg-substackOrange text-white' : 'bg-cardBg text-gray-300 border border-borderDark hover:border-substackOrange'"
                 >
-                  {{ 'feed.following_feed' | t:'Đang theo dõi' }}
+                  {{ 'feed.following_feed' | t:(isEn() ? 'Following' : 'Đang theo dõi') }}
                 </button>
               </div>
 
@@ -126,17 +133,17 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                 (click)="refreshFeed()"
                 [disabled]="loading()"
                 class="text-gray-400 hover:text-substackOrange disabled:opacity-50 px-2.5 py-1.5 rounded-lg hover:bg-cardBg transition flex items-center gap-1.5"
-                [title]="'feed.refresh_title' | t:'Làm mới bảng tin'"
+                [title]="'feed.refresh_title' | t:(isEn() ? 'Refresh feed' : 'Làm mới bảng tin')"
               >
                 <i class="fa-solid fa-rotate-right" [class.fa-spin]="loading()"></i>
-                <span class="hidden sm:inline">{{ 'common.refresh' | t:'Làm mới' }}</span>
+                <span class="hidden sm:inline">{{ 'common.refresh' | t:(isEn() ? 'Refresh' : 'Làm mới') }}</span>
               </button>
             </div>
           }
 
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">{{ 'feed.topics_title' | t:'Chủ đề quan tâm:' }}</span>
-            <a routerLink="/search" class="text-xs text-substackOrange hover:underline">{{ 'feed.all_categories' | t:'Tất cả danh mục' }}</a>
+            <span class="text-xs font-semibold uppercase tracking-wider text-gray-400">{{ 'feed.topics_title' | t:(isEn() ? 'Topics of interest:' : 'Chủ đề quan tâm:') }}</span>
+            <a routerLink="/search" class="text-xs text-substackOrange hover:underline">{{ 'feed.all_categories' | t:(isEn() ? 'All categories' : 'Tất cả danh mục') }}</a>
           </div>
 
           <div class="flex space-x-2 overflow-x-auto pb-2 text-xs">
@@ -146,7 +153,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
               class="px-3.5 py-1.5 rounded-full border font-medium whitespace-nowrap transition"
               [class]="selectedCategory() === 'all' ? 'border-substackOrange bg-substackOrange text-white' : 'border-borderDark bg-cardBg hover:border-substackOrange text-gray-300'"
             >
-              {{ 'feed.for_you' | t:'Đề xuất cho bạn' }}
+              {{ 'feed.for_you' | t:(isEn() ? 'For you' : 'Đề xuất cho bạn') }}
             </button>
             @for (cat of categories(); track cat.id ?? cat.slug) {
               <button
@@ -181,10 +188,10 @@ const CATEGORY_EN_MAP: Record<string, string> = {
         } @else if (errorMsg()) {
           <div class="bg-sidebarBg border border-rose-900/40 rounded-2xl p-8 text-center space-y-3">
             <i class="fa-solid fa-triangle-exclamation text-rose-500 text-3xl"></i>
-            <h3 class="text-base font-bold text-white">{{ 'feed.error_title' | t:'Không thể tải danh sách bài viết' }}</h3>
+            <h3 class="text-base font-bold text-white">{{ 'feed.error_title' | t:(isEn() ? 'Could not load posts' : 'Không thể tải danh sách bài viết') }}</h3>
             <p class="text-xs text-gray-400">{{ errorMsg() }}</p>
             <button type="button" (click)="loadFeed()" class="bg-substackOrange text-white text-xs px-4 py-2 rounded-lg">
-              {{ 'common.retry' | t:'Thử lại' }}
+              {{ 'common.retry' | t:(isEn() ? 'Retry' : 'Thử lại') }}
             </button>
           </div>
         } @else if (visiblePosts().length === 0) {
@@ -195,12 +202,12 @@ const CATEGORY_EN_MAP: Record<string, string> = {
             <h3 class="text-base font-bold text-white">
               {{
                 feedMode() === 'following'
-                  ? ('feed.empty_following_title' | t:'Chưa có bài viết từ người bạn đang theo dõi')
-                  : ('feed.empty_topic_title' | t:'Chưa có bài viết nào ở mục này')
+                  ? ('feed.empty_following_title' | t:(isEn() ? 'No posts from authors you follow yet' : 'Chưa có bài viết từ người bạn đang theo dõi'))
+                  : ('feed.empty_topic_title' | t:(isEn() ? 'No posts in this section yet' : 'Chưa có bài viết nào ở mục này'))
               }}
             </h3>
             <button type="button" (click)="resetFilter()" class="bg-substackOrange text-white text-xs font-semibold px-4 py-2 rounded-xl shadow">
-              {{ 'feed.explore_all' | t:'Khám phá tất cả' }}
+              {{ 'feed.explore_all' | t:(isEn() ? 'Explore all' : 'Khám phá tất cả') }}
             </button>
           </div>
         } @else {
@@ -216,7 +223,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                     <div class="min-w-0">
                       <div class="flex items-center space-x-1.5 min-w-0">
                         <a routerLink="/profile" [queryParams]="{ handle: post.author?.handle || 'author' }" class="font-bold text-sm text-white hover:text-substackOrange transition truncate">
-                          {{ post.author?.display_name || ('Tác giả #' + post.author_id) }}
+                          {{ post.author?.display_name || ((isEn() ? 'Author #' : 'Tác giả #') + post.author_id) }}
                         </a>
                         <span class="text-xs text-gray-500">•</span>
                         <span class="text-xs text-gray-400 truncate">&#64;{{ post.author?.handle || 'author' }}</span>
@@ -235,7 +242,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                           ? 'bg-substackOrange text-white border-substackOrange'
                           : 'bg-cardBg hover:bg-borderDark border-borderDark text-substackOrange'"
                       >
-                        {{ follows.isFollowing(post.author_id) ? ('feed.following' | t:'Đang theo dõi') : ('feed.follow' | t:'Theo dõi') }}
+                        {{ follows.isFollowing(post.author_id) ? ('feed.following' | t:(isEn() ? 'Following' : 'Đang theo dõi')) : ('feed.follow' | t:(isEn() ? 'Follow' : 'Theo dõi')) }}
                       </button>
                     }
 
@@ -247,16 +254,16 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                         <div (click)="$event.stopPropagation()" class="absolute right-0 mt-1 w-48 bg-cardBg border border-borderDark rounded-xl shadow-xl py-1.5 z-30 text-xs">
                           <button type="button" (click)="openNoteModal(post)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-borderDark flex items-center space-x-2">
                             <i class="fa-regular fa-bookmark text-gray-400"></i>
-                            <span>{{ 'feed.save_note' | t:'Lưu ghi chú' }}</span>
+                            <span>{{ 'feed.save_note' | t:(isEn() ? 'Save note' : 'Lưu ghi chú') }}</span>
                           </button>
                           <button type="button" (click)="copyPostLink(post.slug)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-borderDark flex items-center space-x-2">
                             <i class="fa-solid fa-link text-gray-400"></i>
-                            <span>{{ 'feed.copy_link' | t:'Sao chép liên kết' }}</span>
+                            <span>{{ 'feed.copy_link' | t:(isEn() ? 'Copy link' : 'Sao chép liên kết') }}</span>
                           </button>
                           <div class="border-t border-borderDark my-1"></div>
                           <button type="button" (click)="openReportModal('post', post.id)" class="w-full px-3.5 py-2 text-left text-rose-400 hover:bg-borderDark flex items-center space-x-2">
                             <i class="fa-regular fa-flag"></i>
-                            <span>{{ 'feed.report_post' | t:'Báo cáo bài viết' }}</span>
+                            <span>{{ 'feed.report_post' | t:(isEn() ? 'Report post' : 'Báo cáo bài viết') }}</span>
                           </button>
                         </div>
                       }
@@ -291,19 +298,19 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                       [class.font-bold]="post._liked"
                     >
                       <i class="fa-thumbs-up" [class]="post._liked ? 'fa-solid' : 'fa-regular'"></i>
-                      <span>{{ 'feed.like' | t:'Thích' }}</span>
+                      <span>{{ 'feed.like' | t:(isEn() ? 'Like' : 'Thích') }}</span>
                       <span class="font-bold ml-0.5 tabular-nums">{{ post._likesCount }}</span>
                     </button>
 
                     <button type="button" (click)="toggleComments(post.id)" class="flex items-center space-x-1.5 hover:text-white transition py-1 px-2.5 rounded-lg hover:bg-cardBg">
                       <i class="fa-regular fa-comment"></i>
-                      <span>{{ 'feed.comment' | t:'Bình luận' }}</span>
+                      <span>{{ 'feed.comment' | t:(isEn() ? 'Comment' : 'Bình luận') }}</span>
                       <span class="font-bold ml-0.5 tabular-nums">{{ post._commentsCount }}</span>
                     </button>
                   </div>
 
                   <a [routerLink]="['/post', post.slug || post.id]" class="text-substackOrange hover:underline font-medium">
-                    {{ 'feed.read_more' | t:'Đọc toàn bộ →' }}
+                    {{ 'feed.read_more' | t:(isEn() ? 'Read full post →' : 'Đọc toàn bộ →') }}
                   </a>
                 </div>
 
@@ -315,11 +322,11 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                         type="text"
                         [(ngModel)]="commentDrafts[post.id]"
                         (keydown.enter)="submitComment(post)"
-                        [placeholder]="'feed.comment_placeholder' | t:'Chia sẻ suy nghĩ của bạn về bài viết...'"
+                        [placeholder]="'feed.comment_placeholder' | t:(isEn() ? 'Share your thoughts on this post...' : 'Chia sẻ suy nghĩ của bạn về bài viết...')"
                         class="flex-1 bg-sidebarBg border border-borderDark rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-substackOrange"
                       />
                       <button type="button" (click)="submitComment(post)" class="bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
-                        {{ 'common.send' | t:'Gửi' }}
+                        {{ 'common.send' | t:(isEn() ? 'Send' : 'Gửi') }}
                       </button>
                     </div>
 
@@ -329,12 +336,12 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                           <div class="flex items-start space-x-2 min-w-0">
                             <app-avatar [src]="c.author?.avatar_url" [name]="c.author?.display_name" [handle]="c.author?.handle" sizeClass="w-5 h-5" textClass="text-[9px]" />
                             <div class="min-w-0">
-                              <span class="font-bold text-white text-[11px]">{{ c.author?.display_name || 'Độc giả' }}: </span>
+                              <span class="font-bold text-white text-[11px]">{{ c.author?.display_name || (isEn() ? 'Reader' : 'Độc giả') }}: </span>
                               <span class="text-gray-300 break-words">{{ c.content }}</span>
                             </div>
                           </div>
                           <button type="button" (click)="openReportModal('comment', post.id, c.id)" class="text-rose-400 hover:underline text-[10px] flex-shrink-0">
-                            {{ 'report.submit' | t:'Báo cáo' }}
+                            {{ 'report.submit' | t:(isEn() ? 'Report' : 'Báo cáo') }}
                           </button>
                         </div>
                       }
@@ -350,14 +357,14 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                 @if (loadingMore()) {
                   <span class="flex items-center gap-2">
                     <i class="fa-solid fa-circle-notch fa-spin text-substackOrange"></i>
-                    <span>{{ 'feed.loading_more' | t:'Đang tải thêm bài viết...' }}</span>
+                    <span>{{ 'feed.loading_more' | t:(isEn() ? 'Loading more posts...' : 'Đang tải thêm bài viết...') }}</span>
                   </span>
                 } @else {
                   <span class="h-2 w-full"></span>
                 }
               </div>
             } @else {
-              <p class="text-center text-xs text-gray-500 py-4">{{ 'feed.end_of_feed' | t:'Bạn đã xem hết bài viết.' }}</p>
+              <p class="text-center text-xs text-gray-500 py-4">{{ 'feed.end_of_feed' | t:(isEn() ? "You've reached the end." : 'Bạn đã xem hết bài viết.') }}</p>
             }
           </div>
         }
@@ -371,7 +378,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
             type="text"
             [(ngModel)]="sideSearch"
             (keydown.enter)="onSideSearch()"
-            [placeholder]="'feed.search_posts' | t:'Tìm kiếm bài viết...'"
+            [placeholder]="'feed.search_posts' | t:(isEn() ? 'Search posts...' : 'Tìm kiếm bài viết...')"
             class="w-full bg-sidebarBg border border-borderDark rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-substackOrange transition"
           />
         </div>
@@ -379,7 +386,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
         <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 shadow-sm">
           <div class="flex items-center space-x-2 mb-3 border-b border-borderDark pb-2.5">
             <i class="fa-solid fa-fire text-substackOrange text-sm"></i>
-            <h3 class="font-bold text-sm text-white">{{ 'feed.most_read' | t:'Đọc nhiều nhất' }}</h3>
+            <h3 class="font-bold text-sm text-white">{{ 'feed.most_read' | t:(isEn() ? 'Most read' : 'Đọc nhiều nhất') }}</h3>
           </div>
           <div class="space-y-3.5">
             @for (p of popularPosts(); track p.id; let idx = $index) {
@@ -387,47 +394,127 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                 <span class="text-base font-extrabold text-gray-600 group-hover:text-substackOrange transition">0{{ idx + 1 }}</span>
                 <div class="flex-1 min-w-0">
                   <h4 class="text-xs font-semibold text-white group-hover:text-substackOrange transition line-clamp-2 leading-snug">{{ p.title }}</h4>
-                  <span class="text-[10px] text-gray-500 mt-0.5 block tabular-nums">{{ getViews(p) }} {{ 'feed.views' | t:'lượt xem' }}</span>
+                  <span class="text-[10px] text-gray-500 mt-0.5 block tabular-nums">{{ getViews(p) }} {{ 'feed.views' | t:(isEn() ? 'views' : 'lượt xem') }}</span>
                 </div>
               </a>
             } @empty {
-              <p class="text-xs text-gray-500">{{ 'common.no_data' | t:'Chưa có dữ liệu.' }}</p>
+              <p class="text-xs text-gray-500">{{ 'common.no_data' | t:(isEn() ? 'No data yet.' : 'Chưa có dữ liệu.') }}</p>
             }
           </div>
         </div>
 
+        <!-- Gợi ý theo dõi: chỉ hiện 3 + nút Xem thêm (tối giản kiểu Instagram) -->
         <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-3 border-b border-borderDark pb-2">
-            <h3 class="font-bold text-sm text-white">{{ 'feed.suggested_authors' | t:'Tác giả đề xuất' }}</h3>
+            <h3 class="font-bold text-sm text-white">{{ 'feed.suggested_authors' | t:(isEn() ? 'Suggested authors' : 'Tác giả đề xuất') }}</h3>
+            @if (rankedSuggestedAuthors().length > 0) {
+              <button
+                type="button"
+                (click)="openSuggestedModal()"
+                class="text-[11px] font-semibold text-substackOrange hover:underline"
+              >
+                {{ isEn() ? 'See more' : 'Xem thêm' }}
+              </button>
+            }
           </div>
           <div class="space-y-3">
-            @for (u of suggestedAuthors().slice(0, 4); track u.id) {
-              <div class="flex items-center justify-between gap-2">
-                <a routerLink="/profile" [queryParams]="{ handle: u.handle }" class="flex items-center space-x-2.5 min-w-0 flex-1">
-                  <app-avatar [src]="u.avatar_url" [name]="u.display_name" [handle]="u.handle" sizeClass="w-8 h-8" textClass="text-[11px]" />
-                  <div class="min-w-0 flex-1">
-                    <p class="text-xs font-bold text-white truncate hover:underline">{{ u.display_name }}</p>
-                    <p class="text-[11px] text-gray-400 truncate">&#64;{{ u.handle }}</p>
+            @for (item of topThreeSuggested(); track item.user.id) {
+              <div class="flex items-center justify-between gap-2.5">
+                <a routerLink="/profile" [queryParams]="{ handle: item.user.handle }" class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <app-avatar [src]="item.user.avatar_url" [name]="item.user.display_name" [handle]="item.user.handle" sizeClass="w-9 h-9" textClass="text-[11px]" />
+                  <div class="min-w-0 flex-1 leading-tight space-y-0.5">
+                    <p class="text-xs font-semibold text-white truncate hover:underline">{{ item.user.handle }}</p>
+                    <p class="text-[11px] text-gray-400 truncate">{{ item.user.display_name }}</p>
+                    <p class="text-[10px] text-gray-500 truncate">{{ getSuggestionSubtitle(item.user) }}</p>
                   </div>
                 </a>
-                @if (!isSelf(u.id)) {
-                  <button
-                    type="button"
-                    (click)="toggleFollow(u.id, u.display_name)"
-                    class="text-[11px] font-semibold px-2.5 py-1 rounded-full border transition whitespace-nowrap"
-                    [class]="follows.isFollowing(u.id) ? 'bg-substackOrange text-white border-substackOrange' : 'bg-cardBg border-borderDark text-substackOrange hover:bg-borderDark'"
-                  >
-                    {{ follows.isFollowing(u.id) ? ('feed.following' | t:'Đang theo dõi') : ('feed.follow' | t:'Theo dõi') }}
-                  </button>
-                }
+                <button
+                  type="button"
+                  (click)="toggleFollow(item.user.id, item.user.display_name)"
+                  class="text-[11px] font-semibold px-3.5 py-1.5 rounded-lg transition whitespace-nowrap flex-shrink-0"
+                  [class]="follows.isFollowing(item.user.id)
+                    ? 'bg-cardBg hover:bg-borderDark text-gray-200 border border-borderDark'
+                    : 'bg-substackOrange hover:bg-substackOrangeHover text-white'"
+                >
+                  {{ follows.isFollowing(item.user.id) ? ('feed.following' | t:(isEn() ? 'Following' : 'Đang theo dõi')) : ('feed.follow' | t:(isEn() ? 'Follow' : 'Theo dõi')) }}
+                </button>
               </div>
             } @empty {
-              <p class="text-xs text-gray-500">{{ 'common.no_data' | t:'Chưa có tác giả đề xuất.' }}</p>
+              <p class="text-xs text-gray-500">
+                {{ isEn() ? 'No suggestions available right now.' : 'Chưa có gợi ý phù hợp.' }}
+              </p>
             }
           </div>
         </div>
       </aside>
     </div>
+
+    <!-- Modal Xem thêm tác giả đề xuất (tối giản kiểu Instagram) -->
+    @if (suggestedModalOpen()) {
+      <div (click)="suggestedModalOpen.set(false)" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+        <div (click)="$event.stopPropagation()" class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
+          <div class="flex items-center justify-between px-5 pt-4 pb-3">
+            <h3 class="text-base font-bold text-white">
+              {{ isEn() ? 'Suggested' : 'Gợi ý' }}
+            </h3>
+            <button type="button" (click)="suggestedModalOpen.set(false)" class="text-gray-400 hover:text-white p-1">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <div class="flex-1 overflow-y-auto px-5 pb-5 space-y-3.5">
+            @for (item of rankedSuggestedAuthors(); track item.user.id) {
+              <div class="flex items-center justify-between gap-3">
+                <a
+                  routerLink="/profile"
+                  [queryParams]="{ handle: item.user.handle }"
+                  (click)="suggestedModalOpen.set(false)"
+                  class="flex items-center gap-3 min-w-0 flex-1"
+                >
+                  <app-avatar
+                    [src]="item.user.avatar_url"
+                    [name]="item.user.display_name"
+                    [handle]="item.user.handle"
+                    sizeClass="w-11 h-11"
+                    textClass="text-xs"
+                  />
+                  <div class="min-w-0 flex-1 leading-tight space-y-0.5">
+                    <p class="text-sm font-semibold text-white truncate hover:underline">
+                      {{ item.user.handle }}
+                    </p>
+                    <p class="text-xs text-gray-400 truncate">
+                      {{ item.user.display_name }}
+                    </p>
+                    <p class="text-[11px] text-gray-500 truncate">
+                      {{ getSuggestionSubtitle(item.user) }}
+                    </p>
+                  </div>
+                </a>
+
+                <button
+                  type="button"
+                  (click)="toggleFollowFromModal(item.user.id, item.user.display_name)"
+                  class="text-xs font-semibold px-5 py-1.5 rounded-lg transition whitespace-nowrap flex-shrink-0"
+                  [class]="follows.isFollowing(item.user.id)
+                    ? 'bg-cardBg hover:bg-borderDark text-gray-200 border border-borderDark'
+                    : 'bg-substackOrange hover:bg-substackOrangeHover text-white'"
+                >
+                  {{
+                    follows.isFollowing(item.user.id)
+                      ? ('feed.following' | t:(isEn() ? 'Following' : 'Đang theo dõi'))
+                      : ('feed.follow' | t:(isEn() ? 'Follow' : 'Theo dõi'))
+                  }}
+                </button>
+              </div>
+            } @empty {
+              <p class="py-8 text-center text-xs text-gray-500">
+                {{ isEn() ? 'No suggestions available right now.' : 'Chưa có gợi ý phù hợp.' }}
+              </p>
+            }
+          </div>
+        </div>
+      </div>
+    }
 
     <!-- Modal Báo cáo -->
     @if (reportTarget()) {
@@ -436,15 +523,20 @@ const CATEGORY_EN_MAP: Record<string, string> = {
           <div class="flex items-center justify-between border-b border-borderDark pb-3">
             <h3 class="text-sm font-bold text-white flex items-center space-x-2">
               <i class="fa-regular fa-flag text-rose-400"></i>
-              <span>{{ reportTarget()!.type === 'comment' ? ('feed.report_comment' | t:'Báo cáo bình luận') : ('feed.report_post' | t:'Báo cáo bài viết') }}</span>
+              <span>{{ reportTarget()!.type === 'comment' ? ('feed.report_comment' | t:(isEn() ? 'Report comment' : 'Báo cáo bình luận')) : ('feed.report_post' | t:(isEn() ? 'Report post' : 'Báo cáo bài viết')) }}</span>
             </h3>
             <button type="button" (click)="reportTarget.set(null)" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="space-y-3 text-xs">
-            <textarea [(ngModel)]="reportReason" rows="3" placeholder="Mô tả chi tiết vi phạm..." class="w-full bg-darkBg border border-borderDark rounded-xl p-3 text-white focus:outline-none focus:border-substackOrange"></textarea>
+            <textarea
+              [(ngModel)]="reportReason"
+              rows="3"
+              [placeholder]="isEn() ? 'Describe the violation in detail...' : 'Mô tả chi tiết vi phạm...'"
+              class="w-full bg-darkBg border border-borderDark rounded-xl p-3 text-white focus:outline-none focus:border-substackOrange"
+            ></textarea>
             <div class="flex justify-end gap-2">
-              <button type="button" (click)="reportTarget.set(null)" class="px-4 py-2 rounded-xl bg-cardBg border border-borderDark text-gray-300">{{ 'common.cancel' | t:'Hủy' }}</button>
-              <button type="button" (click)="submitReport()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold">{{ 'report.submit' | t:'Gửi báo cáo' }}</button>
+              <button type="button" (click)="reportTarget.set(null)" class="px-4 py-2 rounded-xl bg-cardBg border border-borderDark text-gray-300">{{ 'common.cancel' | t:(isEn() ? 'Cancel' : 'Hủy') }}</button>
+              <button type="button" (click)="submitReport()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold">{{ 'report.submit' | t:(isEn() ? 'Submit report' : 'Gửi báo cáo') }}</button>
             </div>
           </div>
         </div>
@@ -457,18 +549,29 @@ const CATEGORY_EN_MAP: Record<string, string> = {
       <div class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
         <div class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
           <div class="flex items-center justify-between border-b border-borderDark pb-3">
-            <h3 class="font-bold text-white text-sm">{{ 'feed.save_note_modal_title' | t:'Lưu ghi chú vào My Notes' }}</h3>
+            <h3 class="font-bold text-white text-sm">{{ 'feed.save_note_modal_title' | t:(isEn() ? 'Save note to My Notes' : 'Lưu ghi chú vào My Notes') }}</h3>
             <button type="button" (click)="noteTargetPost.set(null)" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="bg-darkBg border border-borderDark rounded-xl p-3 text-xs">
-            <div class="text-[11px] text-substackOrange font-semibold">{{ 'feed.attached_post' | t:'Bài viết đính kèm' }}</div>
+            <div class="text-[11px] text-substackOrange font-semibold">{{ 'feed.attached_post' | t:(isEn() ? 'Attached post' : 'Bài viết đính kèm') }}</div>
             <div class="font-bold text-white line-clamp-2">{{ targetPost.title }}</div>
           </div>
-          <textarea [(ngModel)]="noteContent" rows="4" maxlength="280" placeholder="Viết ghi chú cho bài này (có thể để trống)..." class="w-full bg-darkBg border border-borderDark rounded-xl p-3 text-xs text-white focus:outline-none focus:border-substackOrange"></textarea>
-          <input type="url" [(ngModel)]="noteImage" placeholder="Link ảnh tùy chọn (https://...)" class="w-full bg-darkBg border border-borderDark rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-substackOrange" />
+          <textarea
+            [(ngModel)]="noteContent"
+            rows="4"
+            maxlength="280"
+            [placeholder]="isEn() ? 'Write a note for this post (optional)...' : 'Viết ghi chú cho bài này (có thể để trống)...'"
+            class="w-full bg-darkBg border border-borderDark rounded-xl p-3 text-xs text-white focus:outline-none focus:border-substackOrange"
+          ></textarea>
+          <input
+            type="url"
+            [(ngModel)]="noteImage"
+            [placeholder]="isEn() ? 'Optional image URL (https://...)' : 'Link ảnh tùy chọn (https://...)'"
+            class="w-full bg-darkBg border border-borderDark rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-substackOrange"
+          />
           <div class="flex justify-end gap-2">
-            <button type="button" (click)="noteTargetPost.set(null)" class="px-4 py-2 bg-cardBg text-gray-300 text-xs rounded-xl">{{ 'common.cancel' | t:'Hủy' }}</button>
-            <button type="button" (click)="submitNote()" class="px-5 py-2 bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold rounded-xl">{{ 'feed.save_to_my_notes' | t:'Lưu vào My Notes' }}</button>
+            <button type="button" (click)="noteTargetPost.set(null)" class="px-4 py-2 bg-cardBg text-gray-300 text-xs rounded-xl">{{ 'common.cancel' | t:(isEn() ? 'Cancel' : 'Hủy') }}</button>
+            <button type="button" (click)="submitNote()" class="px-5 py-2 bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold rounded-xl">{{ 'feed.save_to_my_notes' | t:(isEn() ? 'Save to My Notes' : 'Lưu vào My Notes') }}</button>
           </div>
         </div>
       </div>
@@ -492,15 +595,21 @@ export class HomeComponent implements OnInit, OnDestroy {
   private loadMoreTimer: ReturnType<typeof setTimeout> | null = null;
   private recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
+  isEn = computed(() => this.i18n.currentLang().trim().toLowerCase().slice(0, 2) === 'en');
+
   feedMode = signal<'for_you' | 'following'>('for_you');
   selectedCategory = signal<string>('all');
   categories = signal<any[]>([]);
   allPosts = signal<any[]>([]);
-  suggestedAuthors = signal<any[]>([]);
+  rawSuggestedAuthors = signal<any[]>([]);
+  private followedSnapshot = signal<Set<string>>(new Set());
+
   visibleCount = signal(this.pageSize);
   loading = signal(true);
   loadingMore = signal(false);
   errorMsg = signal('');
+
+  suggestedModalOpen = signal(false);
 
   openMenuPostId = signal<any>(null);
   expandedComments = signal<Record<string, boolean>>({});
@@ -508,7 +617,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   commentDrafts: Record<string, string> = {};
 
   reportTarget = signal<{ type: 'post' | 'comment'; postId: number; commentId?: number } | null>(null);
-  reportReason = 'Nội dung spam hoặc quảng cáo trái phép';
+  reportReason = '';
 
   noteTargetPost = signal<any>(null);
   noteContent = '';
@@ -522,6 +631,74 @@ export class HomeComponent implements OnInit, OnDestroy {
       .sort((a: any, b: any) => this.getViews(b) - this.getViews(a) || Number(b.id) - Number(a.id))
       .slice(0, 4)
   );
+
+  private authorFeedStats = computed(() => {
+    const map = new Map<string, { posts: number; categoryMatches: number; engagement: number }>();
+    const selCat = this.selectedCategory();
+    for (const p of this.allPosts()) {
+      const key = this.getAuthorKey(p);
+      if (!key) continue;
+      const cur = map.get(key) || { posts: 0, categoryMatches: 0, engagement: 0 };
+      cur.posts += 1;
+      if (selCat !== 'all' && String(p.category_id) === selCat) {
+        cur.categoryMatches += 1;
+      }
+      cur.engagement += (p._likesCount || 0) * 3 + (p._commentsCount || 0) * 5 + this.getViews(p) * 0.2;
+      map.set(key, cur);
+    }
+    return map;
+  });
+
+  rankedSuggestedAuthors = computed<RankedAuthor[]>(() => {
+    const followedSet = this.followedSnapshot();
+    const feedStats = this.authorFeedStats();
+    const seenIds = new Set<string>();
+
+    const candidates: RankedAuthor[] = [];
+    for (const u of this.rawSuggestedAuthors()) {
+      if (!u || u.id == null || !u.handle) continue;
+      const id = String(u.id);
+      if (seenIds.has(id)) continue;
+      seenIds.add(id);
+
+      // Điều kiện lọc bắt buộc
+      if (this.isSelf(u.id)) continue;
+      if (u.banned_at || u.is_active === false) continue;
+      if (followedSet.has(id)) continue;
+
+      const feedStat = feedStats.get(id) || { posts: 0, categoryMatches: 0, engagement: 0 };
+      const apiPosts = Number(u.posts_count ?? u.post_count ?? 0) || 0;
+      const postsCount = Math.max(apiPosts, feedStat.posts);
+      const followersCount = Number(u.followers_count ?? u.follower_count ?? 0) || 0;
+      const isBlogger = Number(u.role_id) === 2;
+
+      // Chấm điểm ưu tiên ngầm để xếp thứ tự phù hợp nhất
+      const postScore = Math.log1p(postsCount) * 10 + (postsCount > 0 ? 15 : 0);
+      const feedLangScore = feedStat.posts > 0 ? 12 + Math.log1p(feedStat.engagement) * 4 : 0;
+      const categoryScore = feedStat.categoryMatches > 0 ? 10 : 0;
+      const followerScore = Math.log1p(followersCount) * 6;
+      const roleScore = isBlogger ? 6 : 0;
+      const profileScore = (u.avatar_url ? 3 : 0) + (String(u.bio || '').trim() ? 3 : 0);
+      const score = postScore + feedLangScore + categoryScore + followerScore + roleScore + profileScore;
+
+      candidates.push({
+        user: u,
+        score,
+        postsCount,
+        followersCount,
+      });
+    }
+
+    candidates.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.postsCount - a.postsCount ||
+        b.followersCount - a.followersCount
+    );
+    return candidates;
+  });
+
+  topThreeSuggested = computed(() => this.rankedSuggestedAuthors().slice(0, 3));
 
   constructor() {
     effect(() => {
@@ -572,6 +749,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.openMenuPostId.set(null);
     this.reportTarget.set(null);
     this.noteTargetPost.set(null);
+    this.suggestedModalOpen.set(false);
   }
 
   async loadCategories(): Promise<void> {
@@ -606,7 +784,6 @@ export class HomeComponent implements OnInit, OnDestroy {
         next: (res: any) => {
           let rows: any[] = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
 
-          // Phòng trường hợp backend loại cứng toàn bộ bài trong `seen` và trả về rỗng
           if (rows.length === 0 && seenToSend.length > 0 && !retryWithoutSeen) {
             this.writeSeenState({ ids: [], lastTop: seenState.lastTop, updatedAt: Date.now() });
             this.loadFeed(true);
@@ -640,7 +817,10 @@ export class HomeComponent implements OnInit, OnDestroy {
           this.scheduleViewportCheck();
         },
         error: (err: any) => {
-          this.errorMsg.set(err?.message || 'Không thể kết nối tới máy chủ bài viết.');
+          this.errorMsg.set(
+            err?.message ||
+              (this.isEn() ? 'Could not connect to the posts server.' : 'Không thể kết nối tới máy chủ bài viết.')
+          );
           this.loading.set(false);
         },
       });
@@ -649,15 +829,62 @@ export class HomeComponent implements OnInit, OnDestroy {
   refreshFeed(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
     this.loadFeed();
+    this.loadSuggestedAuthors();
   }
 
   async loadSuggestedAuthors(): Promise<void> {
     try {
-      const res = await firstValueFrom(this.http.get<any>(`${this.apiBase}/users/suggested-authors?limit=12`));
+      const res = await firstValueFrom(this.http.get<any>(`${this.apiBase}/users/suggested-authors?limit=30`));
       const list: any[] = Array.isArray(res?.data) ? res.data : [];
-      this.suggestedAuthors.set(list);
-      this.follows.syncBatchStats(list.map((u: any) => u.id));
+      try {
+        await this.follows.syncBatchStats(list.map((u: any) => u.id));
+      } catch {}
+      this.followedSnapshot.set(
+        new Set(
+          list
+            .filter((u: any) => this.follows.isFollowing(u.id))
+            .map((u: any) => String(u.id))
+        )
+      );
+      this.rawSuggestedAuthors.set(list);
     } catch {}
+  }
+
+  openSuggestedModal(): void {
+    this.suggestedModalOpen.set(true);
+  }
+
+  getSuggestionSubtitle(user: any): string {
+    const isEn = this.isEn();
+    const rawMutuals =
+      user?.mutual_followers ??
+      user?.mutual_follower_names ??
+      user?.followed_by ??
+      [];
+
+    if (typeof rawMutuals === 'string' && rawMutuals.trim()) {
+      return isEn
+        ? `Followed by ${rawMutuals.trim()}`
+        : `Được theo dõi bởi ${rawMutuals.trim()}`;
+    }
+
+    if (Array.isArray(rawMutuals) && rawMutuals.length > 0) {
+      const first =
+        typeof rawMutuals[0] === 'string'
+          ? rawMutuals[0]
+          : rawMutuals[0]?.handle || rawMutuals[0]?.display_name || '';
+      if (first) {
+        const extra = rawMutuals.length - 1;
+        if (extra > 0) {
+          return isEn
+            ? `Followed by ${first} + ${extra} more`
+            : `Được theo dõi bởi ${first} và ${extra} người khác`;
+        }
+        return isEn ? `Followed by ${first}` : `Được theo dõi bởi ${first}`;
+      }
+    }
+
+    return isEn ? 'Suggested for you' : 'Gợi ý cho bạn';
   }
 
   switchFeedMode(mode: 'for_you' | 'following'): void {
@@ -770,17 +997,12 @@ export class HomeComponent implements OnInit, OnDestroy {
       const ts = new Date(post.published_at || post.created_at || 0).getTime();
       const ageHours = Number.isNaN(ts) || ts <= 0 ? 24 * 30 : Math.max(0, (now - ts) / 3600000);
 
-      // 1. Độ mới (0 -> 40 điểm, suy giảm dần trong ~14 ngày)
       const recencyScore = 40 * Math.exp(-ageHours / (24 * 14));
-      // 2. Tương tác (thang log để bài viral cũ không đóng băng top feed)
       const rawEng = post._likesCount * 3 + post._commentsCount * 5 + this.getViews(post) * 0.2;
       const engagementScore = Math.log1p(Math.max(0, rawEng)) * 6;
-      // 3. Ưu tiên tác giả đang theo dõi
       const followBoost = this.follows.isFollowing(post.author_id) ? 8 : 0;
-      // 4. Làm mới giữa các lần reload: ưu tiên bài chưa xem, đẩy nhẹ top cũ xuống
       const seenBoost = !seenSet.has(id) ? 25 : 0;
       const repeatTopPenalty = lastTopSet.has(id) ? -18 : 0;
-      // 5. Nhiễu nhẹ để xoay vòng trong cùng nhóm điểm
       const jitter = Math.random() * 14;
 
       return {
@@ -841,12 +1063,21 @@ export class HomeComponent implements OnInit, OnDestroy {
     return Boolean(me && String(me.id) === String(authorId));
   }
 
+  async toggleFollowFromModal(authorId: any, authorName?: string): Promise<void> {
+    if (!this.auth.isLoggedIn()) {
+      this.suggestedModalOpen.set(false);
+      this.router.navigate(['/login']);
+      return;
+    }
+    await this.toggleFollow(authorId, authorName);
+  }
+
   async toggleFollow(authorId: any, authorName?: string): Promise<void> {
     if (!this.auth.isLoggedIn()) {
       this.router.navigate(['/login']);
       return;
     }
-    const isEn = this.i18n.currentLang() === 'en';
+    const isEn = this.isEn();
     const name = authorName || (isEn ? 'author' : 'tác giả');
     try {
       const res = await this.follows.toggle(authorId);
@@ -858,7 +1089,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       );
       if (this.feedMode() === 'following' && !res.is_following) this.loadFeed();
     } catch (err: any) {
-      this.toast.show(err?.message || 'Không thể cập nhật theo dõi.', 'error');
+      this.toast.show(
+        err?.message || (isEn ? 'Could not update follow status.' : 'Không thể cập nhật theo dõi.'),
+        'error'
+      );
     }
   }
 
@@ -873,7 +1107,10 @@ export class HomeComponent implements OnInit, OnDestroy {
       post._liked = Boolean(data.my_reaction ?? data.user_reaction ?? res?.action === 'added');
       if (Number.isFinite(Number(data.total))) post._likesCount = Number(data.total);
     } catch (err: any) {
-      this.toast.show(err?.message || 'Lỗi thả cảm xúc.', 'error');
+      this.toast.show(
+        err?.message || (this.isEn() ? 'Could not update reaction.' : 'Lỗi thả cảm xúc.'),
+        'error'
+      );
     }
   }
 
@@ -903,9 +1140,12 @@ export class HomeComponent implements OnInit, OnDestroy {
       const newCmt = res?.data || { id: Date.now(), content, author: this.auth.currentUser() };
       this.commentsByPost.update((m) => ({ ...m, [post.id]: [newCmt, ...(m[post.id] || [])] }));
       post._commentsCount = (post._commentsCount || 0) + 1;
-      this.toast.show(this.i18n.currentLang() === 'en' ? 'Comment posted.' : 'Đã gửi bình luận.', 'success');
+      this.toast.show(this.isEn() ? 'Comment posted.' : 'Đã gửi bình luận.', 'success');
     } catch (err: any) {
-      this.toast.show(err?.message || 'Lỗi gửi bình luận.', 'error');
+      this.toast.show(
+        err?.message || (this.isEn() ? 'Could not post comment.' : 'Lỗi gửi bình luận.'),
+        'error'
+      );
     }
   }
 
@@ -915,6 +1155,9 @@ export class HomeComponent implements OnInit, OnDestroy {
       this.router.navigate(['/login']);
       return;
     }
+    this.reportReason = this.isEn()
+      ? 'Spam or unauthorized advertising'
+      : 'Nội dung spam hoặc quảng cáo trái phép';
     this.reportTarget.set({ type, postId, commentId });
   }
 
@@ -930,9 +1173,15 @@ export class HomeComponent implements OnInit, OnDestroy {
         reason: this.reportReason.trim(),
       });
       this.reportTarget.set(null);
-      this.toast.show('Đã gửi báo cáo vi phạm cho quản trị viên.', 'success');
+      this.toast.show(
+        this.isEn() ? 'Report submitted to administrators.' : 'Đã gửi báo cáo vi phạm cho quản trị viên.',
+        'success'
+      );
     } catch (err: any) {
-      this.toast.show(err?.message || 'Không thể gửi báo cáo.', 'error');
+      this.toast.show(
+        err?.message || (this.isEn() ? 'Could not submit report.' : 'Không thể gửi báo cáo.'),
+        'error'
+      );
     }
   }
 
@@ -964,9 +1213,15 @@ export class HomeComponent implements OnInit, OnDestroy {
         })
       );
       this.noteTargetPost.set(null);
-      this.toast.show('Đã lưu ghi chú vào My Notes.', 'success');
+      this.toast.show(
+        this.isEn() ? 'Saved to My Notes.' : 'Đã lưu ghi chú vào My Notes.',
+        'success'
+      );
     } catch (err: any) {
-      this.toast.show(err?.error?.message || 'Không lưu được ghi chú.', 'error');
+      this.toast.show(
+        err?.error?.message || (this.isEn() ? 'Could not save note.' : 'Không lưu được ghi chú.'),
+        'error'
+      );
     }
   }
 
@@ -974,7 +1229,10 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.openMenuPostId.set(null);
     const url = `${window.location.origin}/post/${encodeURIComponent(slug || '')}`;
     navigator.clipboard?.writeText(url).catch(() => {});
-    this.toast.show('Đã sao chép liên kết bài viết.', 'info');
+    this.toast.show(
+      this.isEn() ? 'Post link copied.' : 'Đã sao chép liên kết bài viết.',
+      'info'
+    );
   }
 
   onSideSearch(): void {
@@ -992,7 +1250,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   getCategoryLabel(cat: any): string {
     if (!cat) return '';
-    if (this.i18n.currentLang() === 'en') {
+    if (this.isEn()) {
       if (cat.name_en) return String(cat.name_en);
       return (
         CATEGORY_EN_MAP[this.normalizeSlug(cat.slug || '')] ||

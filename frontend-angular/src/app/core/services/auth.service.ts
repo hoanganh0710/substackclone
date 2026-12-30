@@ -111,6 +111,19 @@ export class AuthService {
     }
   }
 
+  updateCurrentUser(patch: Partial<User>): void {
+    const prev = this._user();
+    if (!prev || !patch || typeof patch !== 'object') return;
+    const merged: User = { ...prev, ...patch };
+    merged.role =
+      merged.role_id !== undefined
+        ? this.roleNameFromId(merged.role_id)
+        : merged.role || 'user';
+    localStorage.setItem('current_user', JSON.stringify(merged));
+    localStorage.removeItem('auth_user');
+    this._user.set(merged);
+  }
+
   clearSession(): void {
     ['auth_token', 'token', 'refresh_token', 'current_user', 'auth_user']
       .forEach((k) => localStorage.removeItem(k));
@@ -177,7 +190,10 @@ export class AuthService {
       const res = await firstValueFrom(
         this.http.get<any>(`${this.apiBaseUrl}/users/${encodeURIComponent(String(identifier))}`)
       );
-      const freshUser = res?.user || res?.data;
+      const freshUser =
+        res?.user ||
+        res?.data?.user ||
+        (res?.data && !Array.isArray(res.data) ? res.data : null);
       if (freshUser && (freshUser.id || freshUser.handle)) {
         const roleFromId = (id: number): string =>
           id === 1 ? 'admin' : id === 2 ? 'blogger' : 'user';
@@ -201,9 +217,9 @@ export class AuthService {
         const freshRole =
           freshUser.role_id != null
             ? roleFromId(Number(freshUser.role_id))
-            : String(freshUser.role || 'user').toLowerCase();
+            : String(freshUser.role || savedUser.role || 'user').toLowerCase();
 
-        this.setSession({ user: freshUser });
+        this.updateCurrentUser(freshUser);
 
         if (jwtRole && freshRole && jwtRole !== freshRole) {
           await this.refreshAccessToken();

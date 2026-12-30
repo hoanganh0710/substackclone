@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -338,6 +338,7 @@ export class ProfileComponent implements OnInit {
   private readonly interactions = inject(InteractionsService);
   private readonly toast = inject(ToastService);
   private readonly sanitize = inject(SanitizeService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
   private readonly apiBase = `${this.apiOrigin}/api`;
@@ -402,22 +403,36 @@ export class ProfileComponent implements OnInit {
     return Boolean(me && String(me.id) === String(userId));
   }
 
-  private async loadProfile(handle: string): Promise<void> {
-    this.loading.set(true);
-    this.profileUser.set(null);
-    this.posts.set([]);
-    this.notes.set([]);
-    this.bloggerReqStatus.set('');
+  private async loadProfile(handle: string, silent = false): Promise<void> {
+    if (!silent) {
+      this.loading.set(true);
+      this.profileUser.set(null);
+      this.posts.set([]);
+      this.notes.set([]);
+      this.bloggerReqStatus.set('');
+    }
 
     try {
-      const res = await firstValueFrom(this.http.get<any>(`${this.apiBase}/users/${encodeURIComponent(handle)}`));
+      const res = await firstValueFrom(
+        this.http.get<any>(`${this.apiBase}/users/${encodeURIComponent(handle)}`)
+      );
       const user = res?.user || res?.data?.user || (res?.data && !Array.isArray(res.data) ? res.data : null);
       if (!user || (!user.id && !user.handle)) {
-        this.profileUser.set(null);
+        if (!silent) this.profileUser.set(null);
         return;
       }
 
       this.profileUser.set(user);
+      if (this.isOwner()) {
+        this.auth.updateCurrentUser({
+          ...(user.id !== undefined ? { id: user.id } : {}),
+          ...(user.handle !== undefined ? { handle: user.handle } : {}),
+          ...(user.display_name !== undefined ? { display_name: user.display_name } : {}),
+          ...(user.bio !== undefined ? { bio: user.bio } : {}),
+          ...(user.avatar_url !== undefined ? { avatar_url: user.avatar_url } : {}),
+          ...(user.role_id !== undefined ? { role_id: user.role_id } : {}),
+        });
+      }
       this.followersCount.set(Number(user.followers_count ?? 0));
       this.followingCount.set(Number(user.following_count ?? 0));
       this.isFollowing.set(Boolean(user.is_following));
@@ -429,9 +444,10 @@ export class ProfileComponent implements OnInit {
         this.isOwner() && this.getRoleId(user) === 3 ? this.checkBloggerRequestStatus() : Promise.resolve(),
       ]);
     } catch {
-      this.profileUser.set(null);
+      if (!silent) this.profileUser.set(null);
     } finally {
-      this.loading.set(false);
+      if (!silent) this.loading.set(false);
+      this.cdr.detectChanges();
     }
   }
 
@@ -450,8 +466,10 @@ export class ProfileComponent implements OnInit {
       let json: any;
       try {
         json = await firstValueFrom(
-  this.http.get<any>(`${this.apiOrigin}/api/posts?author_id=${encodeURIComponent(String(user.id))}&status=published`)
-);
+          this.http.get<any>(
+            `${this.apiOrigin}/api/posts?author_id=${encodeURIComponent(String(user.id))}&status=published`
+          )
+        );
       } catch (err: any) {
         if (err?.status === 404) {
           json = await firstValueFrom(this.http.get<any>(`${this.apiOrigin}/api/posts`));
@@ -585,7 +603,11 @@ export class ProfileComponent implements OnInit {
     }
     try {
       const res = await this.follows.toggle(u.id);
-      u.is_following = res.is_following;
+      this.followList.update((list) =>
+        list.map((item) =>
+          String(item.id) === String(u.id) ? { ...item, is_following: res.is_following } : item
+        )
+      );
       const target = this.profileUser();
       if (target?.id) await this.refreshFollowStats(target.id);
     } catch (err: any) {
@@ -637,37 +659,97 @@ export class ProfileComponent implements OnInit {
         canvas.height = height;
         canvas.getContext('2d')?.drawImage(img, 0, 0, width, height);
         this.editAvatarUrl = canvas.toDataURL('image/jpeg', 0.8);
+        this.cdr.detectChanges();
         this.toast.show('Đã chọn ảnh đại diện. Nhấn "Lưu thay đổi" để cập nhật.', 'info');
       };
+      img.onerror = () => {
+        this.toast.show('Không đọc được file ảnh.', 'error');
+      };
       img.src = String(reader.result || '');
+      input.value = '';
+    };
+    reader.onerror = () => {
+      this.toast.show('Không đọc được file ảnh.', 'error');
+      input.value = '';
     };
     reader.readAsDataURL(file);
   }
 
   async saveProfile(): Promise<void> {
     const currentHandle = this.profileUser()?.handle;
-    if (!currentHandle || !this.editDisplayName.trim() || !this.editHandle.trim()) {
+    const nextDisplayName = this.editDisplayName.trim();
+    const nextHandle = this.editHandle.trim();
+    const nextBio = this.editBio.trim();
+    const nextAvatarUrl = this.editAvatarUrl.trim() || null;
+
+    if (!currentHandle || !nextDisplayName || !nextHandle) {
       this.toast.show('Vui lòng nhập đầy đủ Tên hiển thị và Handle.', 'warning');
       return;
     }
+
     this.savingProfile.set(true);
     try {
       const res = await firstValueFrom(
         this.http.put<any>(`${this.apiBase}/users/${encodeURIComponent(currentHandle)}`, {
-          display_name: this.editDisplayName.trim(),
-          handle: this.editHandle.trim(),
-          bio: this.editBio.trim(),
-          avatar_url: this.editAvatarUrl.trim() || null,
+          display_name: nextDisplayName,
+          handle: nextHandle,
+          bio: nextBio,
+          avatar_url: nextAvatarUrl,
         })
       );
-      if (res?.user || res?.data) {
-        this.auth.setSession({ user: res.user || res.data });
-      } else {
-        await this.auth.syncSession();
+
+      const authPayload = this.auth.extractAuthPayload(res);
+      if (authPayload.token || authPayload.refreshToken) {
+        this.auth.setSession({
+          token: authPayload.token || undefined,
+          refreshToken: authPayload.refreshToken || undefined,
+        });
       }
+
+      const rawUser = res?.user ?? res?.data?.user ?? res?.data;
+      const hasServerUser =
+        rawUser &&
+        typeof rawUser === 'object' &&
+        !Array.isArray(rawUser) &&
+        (rawUser.id != null || rawUser.handle || rawUser.display_name);
+
+      const updatedFields: Record<string, any> = {
+        display_name: nextDisplayName,
+        handle: nextHandle,
+        bio: nextBio,
+        avatar_url: nextAvatarUrl,
+        ...(hasServerUser ? rawUser : {}),
+      };
+
+      const userPatch: Record<string, any> = {
+        display_name: updatedFields['display_name'],
+        handle: updatedFields['handle'],
+        bio: updatedFields['bio'],
+        avatar_url: updatedFields['avatar_url'],
+      };
+      if (updatedFields['id'] !== undefined) userPatch['id'] = updatedFields['id'];
+      if (updatedFields['email'] !== undefined) userPatch['email'] = updatedFields['email'];
+      if (updatedFields['role_id'] !== undefined) userPatch['role_id'] = updatedFields['role_id'];
+
+      this.auth.updateCurrentUser(userPatch);
+      this.profileUser.update((prev) => ({ ...(prev || {}), ...updatedFields }));
+
+      const savedHandle = String(updatedFields['handle'] || nextHandle).trim();
+      const urlHandle = (this.route.snapshot.queryParamMap.get('handle') || '').trim();
+      const handleChangedInUrl = urlHandle.toLowerCase() !== savedHandle.toLowerCase();
+
       this.editModalOpen.set(false);
       this.toast.show('Cập nhật hồ sơ thành công.', 'success');
-      this.router.navigate(['/profile'], { queryParams: { handle: this.editHandle.trim() } });
+      this.cdr.detectChanges();
+
+      if (handleChangedInUrl) {
+        await this.router.navigate(['/profile'], {
+          queryParams: { handle: savedHandle },
+          replaceUrl: true,
+        });
+      } else {
+        await this.loadProfile(savedHandle, true);
+      }
     } catch (err: any) {
       this.toast.show(err?.error?.message || 'Lỗi cập nhật hồ sơ.', 'error');
     } finally {

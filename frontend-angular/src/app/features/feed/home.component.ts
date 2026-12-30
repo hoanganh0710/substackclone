@@ -293,7 +293,8 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                     <button
                       type="button"
                       (click)="toggleLike(post)"
-                      class="flex items-center space-x-1.5 transition py-1 px-2.5 rounded-lg hover:bg-cardBg"
+                      [disabled]="likingPosts()[post.id]"
+                      class="flex items-center space-x-1.5 transition py-1 px-2.5 rounded-lg hover:bg-cardBg disabled:opacity-60"
                       [class.text-substackOrange]="post._liked"
                       [class.font-bold]="post._liked"
                     >
@@ -736,6 +737,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   suggestedModalOpen = signal(false);
 
   openMenuPostId = signal<any>(null);
+  likingPosts = signal<Record<string, boolean>>({});
   expandedComments = signal<Record<string, boolean>>({});
   commentsByPost = signal<Record<string, any[]>>({});
   loadingComments = signal<Record<string, boolean>>({});
@@ -923,7 +925,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
           const enriched = rows.map((p: any) => ({
             ...p,
-            _liked: Boolean(p.stats?.user_reaction),
+            _liked: Boolean(p.stats?.user_reaction && p.stats.user_reaction !== 'none'),
             _likesCount: Number(p.stats?.reactions_count ?? p.reactions_count ?? p.like_count ?? 0),
             _commentsCount: Number(p.stats?.comments_count ?? p.comments_count ?? 0),
           }));
@@ -1224,21 +1226,122 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
   }
 
+  private patchPost(
+    postId: any,
+    patch: Record<string, any> | ((current: any) => Record<string, any>)
+  ): void {
+    const id = String(postId);
+    this.allPosts.update((list) =>
+      list.map((p: any) => {
+        if (String(p.id) !== id) return p;
+        const delta = typeof patch === 'function' ? patch(p) : patch;
+        return {
+          ...p,
+          ...delta,
+          ...(delta['stats'] ? { stats: { ...(p.stats || {}), ...delta['stats'] } } : {}),
+        };
+      })
+    );
+  }
+
+  private resolveLikedState(res: any, prevLiked: boolean): boolean {
+    const data: any = res?.data ?? res ?? {};
+    const rawReaction =
+      data.my_reaction !== undefined
+        ? data.my_reaction
+        : data.user_reaction !== undefined
+          ? data.user_reaction
+          : undefined;
+
+    if (rawReaction !== undefined) {
+      if (
+        rawReaction === null ||
+        rawReaction === false ||
+        rawReaction === 0 ||
+        rawReaction === '' ||
+        rawReaction === 'none'
+      ) {
+        return false;
+      }
+      return true;
+    }
+
+    const action = res?.action ?? data?.action;
+    if (action === 'added' || action === 'created') return true;
+    if (action === 'removed' || action === 'deleted') return false;
+
+    if (typeof data.is_liked === 'boolean') return data.is_liked;
+    if (typeof data.liked === 'boolean') return data.liked;
+
+    return !prevLiked;
+  }
+
   async toggleLike(post: any): Promise<void> {
     if (!this.auth.isLoggedIn()) {
       this.router.navigate(['/login']);
       return;
     }
+
+    const key = String(post.id);
+    if (this.likingPosts()[key]) return;
+
+    const prevLiked = Boolean(post._liked);
+    const prevCount = Math.max(0, Number(post._likesCount) || 0);
+    const optimisticLiked = !prevLiked;
+    const optimisticCount = Math.max(0, prevCount + (optimisticLiked ? 1 : -1));
+
+    this.likingPosts.update((m) => ({ ...m, [key]: true }));
+    this.patchPost(post.id, {
+      _liked: optimisticLiked,
+      _likesCount: optimisticCount,
+      stats: {
+        user_reaction: optimisticLiked ? 'like' : null,
+        reactions_count: optimisticCount,
+      },
+    });
+
     try {
-      const res = await this.interactions.toggleReaction(post.id, 'like');
-      const data = res?.data || {};
-      post._liked = Boolean(data.my_reaction ?? data.user_reaction ?? res?.action === 'added');
-      if (Number.isFinite(Number(data.total))) post._likesCount = Number(data.total);
+      const res: any = await this.interactions.toggleReaction(post.id, 'like');
+      const data: any = res?.data ?? res ?? {};
+      const nextLiked = this.resolveLikedState(res, prevLiked);
+      const rawTotal =
+        data.total ??
+        data.reactions_count ??
+        data.like_count ??
+        res?.total ??
+        res?.reactions_count;
+      const hasValidTotal =
+        rawTotal !== null &&
+        rawTotal !== undefined &&
+        rawTotal !== '' &&
+        Number.isFinite(Number(rawTotal));
+      const nextCount = hasValidTotal
+        ? Math.max(0, Number(rawTotal))
+        : Math.max(0, prevCount + (nextLiked ? 1 : -1));
+
+      this.patchPost(post.id, {
+        _liked: nextLiked,
+        _likesCount: nextCount,
+        stats: {
+          user_reaction: nextLiked ? 'like' : null,
+          reactions_count: nextCount,
+        },
+      });
     } catch (err: any) {
+      this.patchPost(post.id, {
+        _liked: prevLiked,
+        _likesCount: prevCount,
+        stats: {
+          user_reaction: prevLiked ? 'like' : null,
+          reactions_count: prevCount,
+        },
+      });
       this.toast.show(
         err?.message || (this.isEn() ? 'Could not update reaction.' : 'Lỗi thả cảm xúc.'),
         'error'
       );
+    } finally {
+      this.likingPosts.update((m) => ({ ...m, [key]: false }));
     }
   }
 
@@ -1295,7 +1398,13 @@ export class HomeComponent implements OnInit, OnDestroy {
         created_at: raw?.created_at || new Date().toISOString(),
       };
       this.commentsByPost.update((m) => ({ ...m, [post.id]: [newCmt, ...(m[post.id] || [])] }));
-      post._commentsCount = (post._commentsCount || 0) + 1;
+      this.patchPost(post.id, (p) => {
+        const nextCount = (Number(p._commentsCount) || 0) + 1;
+        return {
+          _commentsCount: nextCount,
+          stats: { comments_count: nextCount },
+        };
+      });
       this.toast.show(this.isEn() ? 'Comment posted.' : 'Đã gửi bình luận.', 'success');
     } catch (err: any) {
       this.toast.show(

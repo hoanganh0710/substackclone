@@ -8,10 +8,11 @@ export interface CreateReportNotificationInput {
 }
 export interface NotificationItem {
     id: string;
-    type: 'follow' | 'reaction' | 'comment' | 'report_handled' | 'moderation_action' | 'system';
+    type: 'follow' | 'reaction' | 'comment' | 'comment_reply' | 'blogger_approved' | 'blogger_rejected' | 'post_approved' | 'post_rejected' | 'report_handled' | 'moderation_action' | 'system';
     actor_name: string;
     actor_handle: string;
     actor_avatar: string;
+    actor_avatar_url?: string;
     message: string;
     target_url: string;
     created_at: string;
@@ -20,14 +21,17 @@ export interface NotificationItem {
 export declare class NotificationsService {
     private readonly dataSource;
     private tableReadyPromise;
+    private tableColumnsCache;
     constructor(dataSource: DataSource);
     private parseUserId;
     private isEnglish;
     private toIsoDate;
     private toTimestampKey;
     private ensureReadTable;
+    private getTableColumns;
     private safeQuery;
     private toAngularUrl;
+    private buildItem;
     createReportNotification(_input: CreateReportNotificationInput): Promise<{
         success: boolean;
         persisted: boolean;

@@ -22,7 +22,7 @@ interface NotificationSection {
         type="button"
         (click)="toggleDropdown()"
         class="relative text-gray-400 hover:text-white p-2 rounded-full hover:bg-cardBg transition"
-        [title]="i18n.t('header.notifications', undefined, 'Thông báo')"
+        [title]="i18n.t('header.notifications', undefined, isEn() ? 'Notifications' : 'Thông báo')"
       >
         <i class="fa-regular fa-bell text-base"></i>
         @if (notif.unreadCount() > 0) {
@@ -38,7 +38,7 @@ interface NotificationSection {
           <div class="px-4 pt-3 pb-2 border-b border-[#3a3b3c]">
             <div class="flex items-center justify-between">
               <h3 class="text-lg font-bold text-white">
-                {{ i18n.t('notif.title', undefined, 'Thông báo') }}
+                {{ i18n.t('notif.title', undefined, isEn() ? 'Notifications' : 'Thông báo') }}
               </h3>
 
               <div class="relative">
@@ -46,7 +46,7 @@ interface NotificationSection {
                   type="button"
                   (click)="optionsOpen.set(!optionsOpen())"
                   class="w-8 h-8 rounded-full hover:bg-[#3a3b3c] text-gray-300 flex items-center justify-center transition"
-                  [title]="i18n.t('common.options', undefined, 'Tùy chọn')"
+                  [title]="i18n.t('common.options', undefined, isEn() ? 'Options' : 'Tùy chọn')"
                 >
                   <i class="fa-solid fa-ellipsis"></i>
                 </button>
@@ -59,7 +59,7 @@ interface NotificationSection {
                       class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-[#3a3b3c] flex items-center gap-2.5"
                     >
                       <i class="fa-solid fa-check-double text-sky-400"></i>
-                      <span>{{ i18n.t('notif.mark_all_read', undefined, 'Đánh dấu tất cả là đã đọc') }}</span>
+                      <span>{{ i18n.t('notif.mark_all_read', undefined, isEn() ? 'Mark all as read' : 'Đánh dấu tất cả là đã đọc') }}</span>
                     </button>
                   </div>
                 }
@@ -73,7 +73,7 @@ interface NotificationSection {
                 class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition"
                 [class]="currentTab() === 'all' ? 'bg-sky-500/20 text-sky-400' : 'text-gray-300 hover:bg-[#3a3b3c]'"
               >
-                {{ i18n.t('notif.tab_all', undefined, 'Tất cả') }}
+                {{ i18n.t('notif.tab_all', undefined, isEn() ? 'All' : 'Tất cả') }}
               </button>
               <button
                 type="button"
@@ -81,7 +81,7 @@ interface NotificationSection {
                 class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition"
                 [class]="currentTab() === 'unread' ? 'bg-sky-500/20 text-sky-400' : 'text-gray-300 hover:bg-[#3a3b3c]'"
               >
-                {{ i18n.t('notif.tab_unread', undefined, 'Chưa đọc') }}
+                {{ i18n.t('notif.tab_unread', undefined, isEn() ? 'Unread' : 'Chưa đọc') }}
               </button>
             </div>
           </div>
@@ -91,7 +91,7 @@ interface NotificationSection {
             @if (notif.loading()) {
               <div class="py-10 text-center text-gray-400">
                 <i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>
-                {{ i18n.t('notif.loading', undefined, 'Đang tải thông báo...') }}
+                {{ i18n.t('notif.loading', undefined, isEn() ? 'Loading notifications...' : 'Đang tải thông báo...') }}
               </div>
             } @else if (notif.error()) {
               <div class="py-10 text-center text-rose-400">
@@ -101,8 +101,8 @@ interface NotificationSection {
               <div class="py-10 text-center text-gray-400">
                 {{
                   currentTab() === 'unread'
-                    ? i18n.t('notif.empty_unread', undefined, 'Bạn không có thông báo chưa đọc nào.')
-                    : i18n.t('notif.empty_all', undefined, 'Chưa có thông báo mới.')
+                    ? i18n.t('notif.empty_unread', undefined, isEn() ? 'You have no unread notifications.' : 'Bạn không có thông báo chưa đọc nào.')
+                    : i18n.t('notif.empty_all', undefined, isEn() ? 'No notifications yet.' : 'Chưa có thông báo mới.')
                 }}
               </div>
             } @else {
@@ -116,7 +116,7 @@ interface NotificationSection {
                         (click)="markAllRead()"
                         class="text-xs text-sky-400 hover:underline"
                       >
-                        {{ i18n.t('notif.read_all', undefined, 'Đọc tất cả') }}
+                        {{ i18n.t('notif.read_all', undefined, isEn() ? 'Mark all read' : 'Đọc tất cả') }}
                       </button>
                     }
                   </div>
@@ -125,7 +125,7 @@ interface NotificationSection {
                     @for (item of section.items; track item.id) {
                       @let unread = notif.isUnread(item);
                       @let badge = getTypeBadge(item.type);
-                      @let actorName = item.actor_name || i18n.t('notif.system', undefined, 'Hệ thống');
+                      @let actorName = item.actor_name || i18n.t('notif.system', undefined, isEn() ? 'System' : 'Hệ thống');
 
                       <button
                         type="button"
@@ -135,7 +135,7 @@ interface NotificationSection {
                       >
                         <div class="relative flex-shrink-0">
                           <app-avatar
-                            [src]="item.actor_avatar_url || item.avatar_url"
+                            [src]="getActorAvatar(item)"
                             [name]="actorName"
                             [handle]="item.actor_handle"
                             sizeClass="w-12 h-12"
@@ -190,6 +190,8 @@ export class NotificationsDropdownComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly elRef = inject(ElementRef<HTMLElement>);
 
+  isEn = computed(() => this.i18n.currentLang().trim().toLowerCase().slice(0, 2) === 'en');
+
   isOpen = signal(false);
   optionsOpen = signal(false);
   currentTab = signal<'all' | 'unread'>('all');
@@ -219,7 +221,7 @@ export class NotificationsDropdownComponent implements OnInit {
     if (groupNew.length > 0) {
       result.push({
         key: 'new',
-        title: this.i18n.t('notif.group_new', undefined, 'Mới'),
+        title: this.i18n.t('notif.group_new', undefined, this.isEn() ? 'New' : 'Mới'),
         items: groupNew,
         showReadAll: true,
       });
@@ -227,7 +229,7 @@ export class NotificationsDropdownComponent implements OnInit {
     if (groupToday.length > 0) {
       result.push({
         key: 'today',
-        title: this.i18n.t('notif.group_today', undefined, 'Hôm nay'),
+        title: this.i18n.t('notif.group_today', undefined, this.isEn() ? 'Today' : 'Hôm nay'),
         items: groupToday,
         showReadAll: groupNew.length === 0,
       });
@@ -235,7 +237,7 @@ export class NotificationsDropdownComponent implements OnInit {
     if (groupEarlier.length > 0) {
       result.push({
         key: 'earlier',
-        title: this.i18n.t('notif.group_earlier', undefined, 'Trước đó'),
+        title: this.i18n.t('notif.group_earlier', undefined, this.isEn() ? 'Earlier' : 'Trước đó'),
         items: groupEarlier,
         showReadAll: groupNew.length === 0 && groupToday.length === 0,
       });
@@ -279,6 +281,9 @@ export class NotificationsDropdownComponent implements OnInit {
 
   openNotification(item: NotificationItem): void {
     this.notif.markOneRead(item.id);
+    if (item.type === 'blogger_approved') {
+      void this.auth.syncSession();
+    }
     this.isOpen.set(false);
     this.optionsOpen.set(false);
 
@@ -320,6 +325,11 @@ export class NotificationsDropdownComponent implements OnInit {
     }
   }
 
+  getActorAvatar(item: NotificationItem): string {
+    const raw = item as NotificationItem & { actor_avatar?: string };
+    return raw.actor_avatar_url || raw.avatar_url || raw.actor_avatar || '';
+  }
+
   getTypeBadge(type: string): { icon: string; bg: string } {
     switch (type) {
       case 'follow':
@@ -328,6 +338,16 @@ export class NotificationsDropdownComponent implements OnInit {
         return { icon: 'fa-solid fa-heart', bg: 'bg-rose-500' };
       case 'comment':
         return { icon: 'fa-solid fa-comment', bg: 'bg-emerald-500' };
+      case 'comment_reply':
+        return { icon: 'fa-solid fa-reply', bg: 'bg-teal-500' };
+      case 'blogger_approved':
+        return { icon: 'fa-solid fa-pen-nib', bg: 'bg-substackOrange' };
+      case 'blogger_rejected':
+        return { icon: 'fa-solid fa-user-xmark', bg: 'bg-rose-500' };
+      case 'post_approved':
+        return { icon: 'fa-solid fa-circle-check', bg: 'bg-emerald-600' };
+      case 'post_rejected':
+        return { icon: 'fa-solid fa-file-circle-xmark', bg: 'bg-rose-500' };
       case 'report_handled':
         return { icon: 'fa-solid fa-shield-halved', bg: 'bg-indigo-500' };
       case 'moderation_action':
@@ -344,12 +364,12 @@ export class NotificationsDropdownComponent implements OnInit {
 
     const diffMs = Math.max(0, Date.now() - ts);
     const mins = Math.floor(diffMs / 60000);
-    if (mins < 1) return this.i18n.t('notif.just_now', undefined, 'Vừa xong');
-    if (mins < 60) return this.i18n.t('notif.minutes_ago', { n: mins }, `${mins} phút`);
+    if (mins < 1) return this.i18n.t('notif.just_now', undefined, this.isEn() ? 'Just now' : 'Vừa xong');
+    if (mins < 60) return this.i18n.t('notif.minutes_ago', { n: mins }, this.isEn() ? `${mins}m` : `${mins} phút`);
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return this.i18n.t('notif.hours_ago', { n: hours }, `${hours} giờ`);
+    if (hours < 24) return this.i18n.t('notif.hours_ago', { n: hours }, this.isEn() ? `${hours}h` : `${hours} giờ`);
     const days = Math.floor(hours / 24);
-    if (days < 7) return this.i18n.t('notif.days_ago', { n: days }, `${days} ngày`);
+    if (days < 7) return this.i18n.t('notif.days_ago', { n: days }, this.isEn() ? `${days}d` : `${days} ngày`);
 
     const d = new Date(ts);
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;

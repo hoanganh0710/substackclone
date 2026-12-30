@@ -10,7 +10,8 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 export class CategoriesService {
   constructor(private readonly dataSource: DataSource) {}
 
-  async findAll() {
+  async findAll(onlyActive = false) {
+    const whereClause = onlyActive ? 'WHERE c.is_active = 1' : '';
     const rows = await this.dataSource.query(`
       SELECT
         c.id,
@@ -21,6 +22,7 @@ export class CategoriesService {
         COUNT(p.id) AS post_count
       FROM categories c
       LEFT JOIN posts p ON p.category_id = c.id
+      ${whereClause}
       GROUP BY c.id, c.name, c.slug, c.description, c.is_active
       ORDER BY c.id ASC
     `);

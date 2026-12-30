@@ -3,7 +3,7 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 export declare class CategoriesService {
     private readonly dataSource;
     constructor(dataSource: DataSource);
-    findAll(): Promise<{
+    findAll(onlyActive?: boolean): Promise<{
         success: boolean;
         data: any;
     }>;

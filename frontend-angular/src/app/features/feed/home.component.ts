@@ -323,11 +323,10 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                   </a>
                 </div>
 
-                <!-- Khu vực bình luận nhanh (phẳng, thoáng, không cuộn cắt dòng) -->
+                <!-- Khu vực bình luận nhanh -->
                 @if (expandedComments()[post.id]) {
                   @let previewComments = getPreviewComments(post.id);
                   <div class="pt-4 border-t border-borderDark/70 space-y-4">
-                    <!-- Thanh nhập bình luận (hoặc lời mời đăng nhập cho khách) -->
                     @if (auth.isLoggedIn()) {
                       <div class="flex items-center gap-2.5">
                         <app-avatar
@@ -374,7 +373,6 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                       </div>
                     }
 
-                    <!-- Danh sách bình luận (tối đa 3 bình luận mới nhất, không lồng viền) -->
                     @if (loadingComments()[post.id]) {
                       <div class="space-y-3 py-1">
                         @for (n of [1, 2]; track n) {
@@ -529,7 +527,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
           </div>
         </div>
 
-        <!-- Gợi ý theo dõi: chỉ hiện 3 + nút Xem thêm (tối giản kiểu Instagram) -->
+        <!-- Gợi ý theo dõi -->
         <div class="bg-sidebarBg border border-borderDark rounded-2xl p-4 shadow-sm">
           <div class="flex items-center justify-between mb-3 border-b border-borderDark pb-2">
             <h3 class="font-bold text-sm text-white">{{ 'feed.suggested_authors' | t:(isEn() ? 'Suggested authors' : 'Tác giả đề xuất') }}</h3>
@@ -575,7 +573,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
       </aside>
     </div>
 
-    <!-- Modal Xem thêm tác giả đề xuất (tối giản kiểu Instagram) -->
+    <!-- Modal Xem thêm tác giả đề xuất -->
     @if (suggestedModalOpen()) {
       <div (click)="suggestedModalOpen.set(false)" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
         <div (click)="$event.stopPropagation()" class="bg-sidebarBg border border-borderDark rounded-2xl w-full max-w-md max-h-[80vh] flex flex-col shadow-2xl overflow-hidden">
@@ -793,7 +791,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       if (seenIds.has(id)) continue;
       seenIds.add(id);
 
-      // Điều kiện lọc bắt buộc
       if (this.isSelf(u.id)) continue;
       if (u.banned_at || u.is_active === false) continue;
       if (followedSet.has(id)) continue;
@@ -804,7 +801,6 @@ export class HomeComponent implements OnInit, OnDestroy {
       const followersCount = Number(u.followers_count ?? u.follower_count ?? 0) || 0;
       const isBlogger = Number(u.role_id) === 2;
 
-      // Chấm điểm ưu tiên ngầm để xếp thứ tự phù hợp nhất
       const postScore = Math.log1p(postsCount) * 10 + (postsCount > 0 ? 15 : 0);
       const feedLangScore = feedStat.posts > 0 ? 12 + Math.log1p(feedStat.engagement) * 4 : 0;
       const categoryScore = feedStat.categoryMatches > 0 ? 10 : 0;
@@ -910,9 +906,20 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   async loadCategories(): Promise<void> {
     try {
-      const res = await firstValueFrom(this.http.get<any>(`${this.apiBase}/categories`));
-      if (Array.isArray(res?.data) && res.data.length > 0) {
-        this.categories.set(res.data);
+      const res = await firstValueFrom(
+        this.http.get<any>(`${this.apiBase}/categories?active=1&_t=${Date.now()}`)
+      );
+      const rows: any[] = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+      const activeRows = rows.filter(
+        (c: any) => c.is_active !== false && Number(c.is_active ?? 1) !== 0
+      );
+      this.categories.set(activeRows);
+
+      // Nếu danh mục đang chọn vừa bị tạm ẩn -> tự quay về "Đề xuất cho bạn" (all)
+      const cur = this.selectedCategory();
+      if (cur !== 'all' && !activeRows.some((c: any) => String(c.id) === cur)) {
+        this.selectedCategory.set('all');
+        this.loadFeed();
       }
     } catch {}
   }
@@ -984,6 +991,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   refreshFeed(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.loadCategories();
     this.loadFeed();
     this.loadSuggestedAuthors();
   }

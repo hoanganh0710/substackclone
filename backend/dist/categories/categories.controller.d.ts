@@ -3,20 +3,19 @@ import { CreateCategoryDto, UpdateCategoryDto } from './dto/category.dto';
 export declare class CategoriesController {
     private readonly categoriesService;
     constructor(categoriesService: CategoriesService);
-    private assertAdmin;
-    findAll(): Promise<{
+    findAll(active?: string): Promise<{
         success: boolean;
         data: any;
     }>;
-    create(req: any, dto: CreateCategoryDto): Promise<{
+    create(dto: CreateCategoryDto): Promise<{
         success: boolean;
         data: any;
     }>;
-    update(req: any, id: number, dto: UpdateCategoryDto): Promise<{
+    update(id: number, dto: UpdateCategoryDto): Promise<{
         success: boolean;
         data: any;
     }>;
-    remove(req: any, id: number): Promise<{
+    remove(id: number): Promise<{
         success: boolean;
         message: string;
     }>;

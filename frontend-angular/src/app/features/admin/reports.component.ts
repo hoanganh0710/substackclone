@@ -275,7 +275,7 @@ export class ReportsComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
 
-  // reports.html gọi /reports/admin, interactions-api.js gọi /api/reports/admin -> ưu tiên /reports, fallback /api/reports
+  // Ưu tiên /api/reports/admin trước, fallback /reports/admin nếu 404
   private activeBase = `${this.apiOrigin}/api/reports`;
 
   reports = signal<any[]>([]);
@@ -318,9 +318,13 @@ export class ReportsComponent implements OnInit {
     this.loading.set(true);
     this.errorMsg.set('');
     const status = this.statusFilter();
-    const params = status !== 'all' ? new HttpParams().set('status', status) : undefined;
 
-    for (const base of [`${this.apiOrigin}/reports`, `${this.apiOrigin}/api/reports`]) {
+    let params = new HttpParams().set('_t', String(Date.now()));
+    if (status !== 'all') {
+      params = params.set('status', status);
+    }
+
+    for (const base of [`${this.apiOrigin}/api/reports`, `${this.apiOrigin}/reports`]) {
       try {
         const json = await firstValueFrom(this.http.get<any>(`${base}/admin`, { params }));
         if (json?.success === false || !Array.isArray(json?.data)) {

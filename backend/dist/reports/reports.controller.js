@@ -14,26 +14,30 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ReportsController = void 0;
 const common_1 = require("@nestjs/common");
+const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const reports_service_1 = require("./reports.service");
 let ReportsController = class ReportsController {
     reportsService;
     constructor(reportsService) {
         this.reportsService = reportsService;
     }
-    create(userIdHeader, body) {
-        return this.reportsService.createReport(userIdHeader ?? null, body);
+    create(req, body) {
+        const userId = req?.user?.id ?? req?.user?.sub ?? null;
+        return this.reportsService.createReport(userId, body);
     }
     listForAdmin(status) {
         return this.reportsService.listReports(status);
     }
-    handle(id, handlerIdHeader, body) {
-        return this.reportsService.handleReport(id, handlerIdHeader ?? null, body);
+    handle(id, req, body) {
+        const handlerId = req?.user?.id ?? req?.user?.sub ?? null;
+        return this.reportsService.handleReport(id, handlerId, body);
     }
 };
 exports.ReportsController = ReportsController;
 __decorate([
     (0, common_1.Post)(),
-    __param(0, (0, common_1.Headers)('x-user-id')),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
+    __param(0, (0, common_1.Req)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object, Object]),
@@ -41,6 +45,8 @@ __decorate([
 ], ReportsController.prototype, "create", null);
 __decorate([
     (0, common_1.Get)('admin'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, jwt_auth_guard_1.RolesGuard),
+    (0, jwt_auth_guard_1.Roles)('admin'),
     __param(0, (0, common_1.Query)('status')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -48,8 +54,10 @@ __decorate([
 ], ReportsController.prototype, "listForAdmin", null);
 __decorate([
     (0, common_1.Patch)('admin/:id/handle'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard, jwt_auth_guard_1.RolesGuard),
+    (0, jwt_auth_guard_1.Roles)('admin'),
     __param(0, (0, common_1.Param)('id')),
-    __param(1, (0, common_1.Headers)('x-user-id')),
+    __param(1, (0, common_1.Req)()),
     __param(2, (0, common_1.Body)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String, Object, Object]),

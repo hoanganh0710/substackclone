@@ -55,4 +55,4 @@ export class NotificationsController {
     const userId = this.resolveUserId(req, headerUserId);
     return this.notificationsService.markRead(userId, id);
   }
-}
+} 

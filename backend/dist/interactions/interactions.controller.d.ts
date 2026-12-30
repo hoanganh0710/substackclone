@@ -16,7 +16,7 @@ export declare class InteractionsController {
         type?: string;
     }): Promise<{
         success: boolean;
-        action: "added" | "removed" | "updated";
+        action: "updated" | "added" | "removed";
         data: {
             post_id: number;
             total: number;

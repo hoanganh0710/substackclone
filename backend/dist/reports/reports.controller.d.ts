@@ -2,7 +2,7 @@ import { CreateReportPayload, ReportsService } from './reports.service';
 export declare class ReportsController {
     private readonly reportsService;
     constructor(reportsService: ReportsService);
-    create(userIdHeader: string | undefined, body: CreateReportPayload): Promise<{
+    create(req: any, body: CreateReportPayload): Promise<{
         success: boolean;
         message: string;
         data: {
@@ -18,7 +18,7 @@ export declare class ReportsController {
         success: boolean;
         data: any[];
     }>;
-    handle(id: string, handlerIdHeader: string | undefined, body: {
+    handle(id: string, req: any, body: {
         status?: 'reviewed' | 'resolved' | 'dismissed';
         action?: string | null;
         handle_note?: string | null;
@@ -27,7 +27,7 @@ export declare class ReportsController {
         message: string;
         data: {
             report_id: number;
-            status: "dismissed" | "resolved" | "reviewed";
+            status: "reviewed" | "resolved" | "dismissed";
             action: string | null;
             offender_id: number | null;
             deleted_target: boolean;

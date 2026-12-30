@@ -8,9 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PUBLIC_FALLBACK } from '../../core/interceptors/auth.interceptor';
-import { readImageFile } from '../../shared/components/image-upload.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
-
 
 const PUB_META_KEY = 'publication_category_meta_v1';
 const PUB_CATEGORIES = [
@@ -31,12 +29,12 @@ const PUB_CATEGORIES = [
         <div>
           <h1 class="text-xl font-bold text-white flex items-center gap-2">
             <i class="fa-solid fa-layer-group text-substackOrange"></i>
-            <span>{{ 'pub.heading' | t:'Kênh xuất bản (Publications)' }}</span>
+            <span>{{ 'pub.heading' | t:(isEn() ? 'Publications' : 'Kênh xuất bản (Publications)') }}</span>
           </h1>
-          <p class="text-xs text-gray-400 mt-1">{{ 'pub.heading_desc' | t:'Khám phá các kênh theo lĩnh vực, quản lý bản tin riêng và theo dõi các kênh bạn đã đăng ký.' }}</p>
+          <p class="text-xs text-gray-400 mt-1">{{ 'pub.heading_desc' | t:(isEn() ? 'Manage your own newsletter/publication and follow subscriptions.' : 'Khám phá các kênh theo lĩnh vực, quản lý bản tin riêng và theo dõi các kênh bạn đã đăng ký.') }}</p>
         </div>
         <button type="button" (click)="openModal()" class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold transition shadow flex items-center gap-2">
-          <i class="fa-solid fa-plus"></i><span>{{ 'pub.create_btn' | t:'Tạo kênh mới' }}</span>
+          <i class="fa-solid fa-plus"></i><span>{{ 'pub.create_btn' | t:(isEn() ? 'Create publication' : 'Tạo kênh mới') }}</span>
         </button>
       </div>
 

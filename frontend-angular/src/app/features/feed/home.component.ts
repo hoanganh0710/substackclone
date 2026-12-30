@@ -69,7 +69,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
   template: `
     <div class="flex flex-1 max-w-6xl mx-auto w-full gap-6">
       <!-- Cột chính -->
-      <div class="flex-1 max-w-2xl mx-auto w-full space-y-5">
+      <div class="flex-1 min-w-0 max-w-2xl mx-auto w-full space-y-5">
         <!-- Guest Banner -->
         @if (!auth.isLoggedIn()) {
           <div class="bg-gradient-to-r from-emerald-900/80 via-emerald-800/80 to-teal-900/80 border border-emerald-600/30 rounded-2xl p-5 sm:p-6 text-center text-white shadow-xl">
@@ -302,8 +302,15 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                       <span class="font-bold ml-0.5 tabular-nums">{{ post._likesCount }}</span>
                     </button>
 
-                    <button type="button" (click)="toggleComments(post.id)" class="flex items-center space-x-1.5 hover:text-white transition py-1 px-2.5 rounded-lg hover:bg-cardBg">
-                      <i class="fa-regular fa-comment"></i>
+                    <button
+                      type="button"
+                      (click)="toggleComments(post.id)"
+                      class="flex items-center space-x-1.5 transition py-1 px-2.5 rounded-lg"
+                      [class]="expandedComments()[post.id]
+                        ? 'text-white bg-cardBg font-semibold'
+                        : 'hover:text-white hover:bg-cardBg'"
+                    >
+                      <i [class]="expandedComments()[post.id] ? 'fa-solid fa-comment text-substackOrange' : 'fa-regular fa-comment'"></i>
                       <span>{{ 'feed.comment' | t:(isEn() ? 'Comment' : 'Bình luận') }}</span>
                       <span class="font-bold ml-0.5 tabular-nums">{{ post._commentsCount }}</span>
                     </button>
@@ -314,38 +321,155 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                   </a>
                 </div>
 
-                <!-- Hộp bình luận nhanh -->
+                <!-- Khu vực bình luận nhanh (phẳng, thoáng, không cuộn cắt dòng) -->
                 @if (expandedComments()[post.id]) {
-                  <div class="pt-3 border-t border-borderDark space-y-3 bg-darkBg/60 p-3.5 rounded-xl border">
-                    <div class="flex items-center space-x-2">
-                      <input
-                        type="text"
-                        [(ngModel)]="commentDrafts[post.id]"
-                        (keydown.enter)="submitComment(post)"
-                        [placeholder]="'feed.comment_placeholder' | t:(isEn() ? 'Share your thoughts on this post...' : 'Chia sẻ suy nghĩ của bạn về bài viết...')"
-                        class="flex-1 bg-sidebarBg border border-borderDark rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-substackOrange"
-                      />
-                      <button type="button" (click)="submitComment(post)" class="bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
-                        {{ 'common.send' | t:(isEn() ? 'Send' : 'Gửi') }}
-                      </button>
-                    </div>
-
-                    <div class="space-y-2 max-h-48 overflow-y-auto text-xs">
-                      @for (c of commentsByPost()[post.id] || []; track c.id) {
-                        <div class="bg-cardBg/80 p-2 rounded-lg border border-borderDark/60 flex items-start justify-between gap-2">
-                          <div class="flex items-start space-x-2 min-w-0">
-                            <app-avatar [src]="c.author?.avatar_url" [name]="c.author?.display_name" [handle]="c.author?.handle" sizeClass="w-5 h-5" textClass="text-[9px]" />
-                            <div class="min-w-0">
-                              <span class="font-bold text-white text-[11px]">{{ c.author?.display_name || (isEn() ? 'Reader' : 'Độc giả') }}: </span>
-                              <span class="text-gray-300 break-words">{{ c.content }}</span>
-                            </div>
-                          </div>
-                          <button type="button" (click)="openReportModal('comment', post.id, c.id)" class="text-rose-400 hover:underline text-[10px] flex-shrink-0">
-                            {{ 'report.submit' | t:(isEn() ? 'Report' : 'Báo cáo') }}
+                  @let previewComments = getPreviewComments(post.id);
+                  <div class="pt-4 border-t border-borderDark/70 space-y-4">
+                    <!-- Thanh nhập bình luận (hoặc lời mời đăng nhập cho khách) -->
+                    @if (auth.isLoggedIn()) {
+                      <div class="flex items-center gap-2.5">
+                        <app-avatar
+                          [src]="auth.currentUser()?.avatar_url"
+                          [name]="auth.currentUser()?.display_name"
+                          [handle]="auth.currentUser()?.handle"
+                          sizeClass="w-8 h-8"
+                          textClass="text-[10px]"
+                        />
+                        <div class="flex-1 flex items-center gap-2 bg-darkBg border border-borderDark focus-within:border-substackOrange rounded-full pl-4 pr-1.5 py-1 transition">
+                          <input
+                            type="text"
+                            [(ngModel)]="commentDrafts[post.id]"
+                            (keydown.enter)="submitComment(post)"
+                            [disabled]="sendingComment()[post.id]"
+                            [placeholder]="'feed.comment_placeholder' | t:(isEn() ? 'Write a comment...' : 'Viết bình luận...')"
+                            class="flex-1 min-w-0 bg-transparent text-xs sm:text-[13px] text-white placeholder-gray-500 focus:outline-none py-1"
+                          />
+                          <button
+                            type="button"
+                            (click)="submitComment(post)"
+                            [disabled]="!(commentDrafts[post.id] || '').trim() || sendingComment()[post.id]"
+                            class="bg-substackOrange hover:bg-substackOrangeHover disabled:opacity-35 disabled:hover:bg-substackOrange text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition flex-shrink-0"
+                          >
+                            @if (sendingComment()[post.id]) {
+                              <i class="fa-solid fa-circle-notch fa-spin"></i>
+                            } @else {
+                              {{ 'common.send' | t:(isEn() ? 'Post' : 'Gửi') }}
+                            }
                           </button>
                         </div>
+                      </div>
+                    } @else {
+                      <div class="flex items-center justify-between gap-3 bg-darkBg/60 border border-borderDark/70 rounded-xl px-3.5 py-2.5 text-xs">
+                        <span class="text-gray-400">
+                          {{ isEn() ? 'Sign in to join the conversation.' : 'Đăng nhập để tham gia bình luận.' }}
+                        </span>
+                        <a
+                          routerLink="/login"
+                          class="text-substackOrange hover:underline font-semibold whitespace-nowrap flex-shrink-0"
+                        >
+                          {{ 'header.login' | t:(isEn() ? 'Sign in' : 'Đăng nhập') }}
+                        </a>
+                      </div>
+                    }
+
+                    <!-- Danh sách bình luận (tối đa 3 bình luận mới nhất, không lồng viền) -->
+                    @if (loadingComments()[post.id]) {
+                      <div class="space-y-3 py-1">
+                        @for (n of [1, 2]; track n) {
+                          <div class="flex items-start gap-2.5 animate-pulse">
+                            <div class="w-8 h-8 rounded-full bg-borderDark flex-shrink-0"></div>
+                            <div class="flex-1 space-y-1.5 pt-0.5">
+                              <div class="w-28 h-2.5 bg-borderDark rounded"></div>
+                              <div class="w-3/4 h-3 bg-borderDark rounded"></div>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    } @else if (commentsError()[post.id]) {
+                      <div class="flex items-center justify-between text-xs text-gray-400 py-2">
+                        <span>{{ isEn() ? 'Could not load comments.' : 'Không tải được bình luận.' }}</span>
+                        <button type="button" (click)="fetchComments(post.id)" class="text-substackOrange hover:underline font-medium">
+                          {{ 'common.retry' | t:(isEn() ? 'Retry' : 'Thử lại') }}
+                        </button>
+                      </div>
+                    } @else if (previewComments.length === 0) {
+                      <p class="text-xs text-gray-500 text-center py-2">
+                        {{ isEn() ? 'No comments yet. Be the first to share your thoughts!' : 'Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ!' }}
+                      </p>
+                    } @else {
+                      <div class="divide-y divide-borderDark/50">
+                        @for (c of previewComments; track c.id) {
+                          <div class="group/cmt flex items-start gap-2.5 py-3 first:pt-1 last:pb-1">
+                            @if (c.author?.handle) {
+                              <a routerLink="/profile" [queryParams]="{ handle: c.author.handle }" class="flex-shrink-0 mt-0.5">
+                                <app-avatar [src]="c.author?.avatar_url" [name]="c.author?.display_name" [handle]="c.author?.handle" sizeClass="w-8 h-8" textClass="text-[10px]" />
+                              </a>
+                            } @else {
+                              <div class="flex-shrink-0 mt-0.5">
+                                <app-avatar [src]="c.author?.avatar_url" [name]="c.author?.display_name" [handle]="c.author?.handle" sizeClass="w-8 h-8" textClass="text-[10px]" />
+                              </div>
+                            }
+
+                            <div class="flex-1 min-w-0">
+                              <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 min-w-0">
+                                  @if (c.author?.handle) {
+                                    <a
+                                      routerLink="/profile"
+                                      [queryParams]="{ handle: c.author.handle }"
+                                      class="text-xs font-semibold text-white hover:text-substackOrange transition truncate"
+                                    >
+                                      {{ c.author?.display_name || (isEn() ? 'Reader' : 'Độc giả') }}
+                                    </a>
+                                  } @else {
+                                    <span class="text-xs font-semibold text-white truncate">
+                                      {{ c.author?.display_name || (isEn() ? 'Reader' : 'Độc giả') }}
+                                    </span>
+                                  }
+                                  @if (formatRelativeTime(c.created_at)) {
+                                    <span class="text-gray-600 text-[10px]">•</span>
+                                    <span class="text-[11px] text-gray-500 flex-shrink-0">
+                                      {{ formatRelativeTime(c.created_at) }}
+                                    </span>
+                                  }
+                                </div>
+
+                                @if (auth.isLoggedIn() && !isSelf(c.user_id ?? c.author_id ?? c.author?.id)) {
+                                  <button
+                                    type="button"
+                                    (click)="openReportModal('comment', post.id, c.id)"
+                                    [title]="isEn() ? 'Report comment' : 'Báo cáo bình luận'"
+                                    class="text-gray-600 hover:text-rose-400 hover:bg-cardBg p-1 rounded-md transition flex-shrink-0 sm:opacity-0 sm:group-hover/cmt:opacity-100 focus-visible:opacity-100"
+                                  >
+                                    <i class="fa-regular fa-flag text-[11px]"></i>
+                                  </button>
+                                }
+                              </div>
+
+                              <p class="text-[13px] text-gray-200 leading-relaxed whitespace-pre-line break-words mt-0.5">
+                                {{ c.content }}
+                              </p>
+                            </div>
+                          </div>
+                        }
+                      </div>
+
+                      @if (post._commentsCount > previewComments.length) {
+                        <a
+                          [routerLink]="['/post', post.slug || post.id]"
+                          class="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-substackOrange transition pt-1"
+                        >
+                          <span>
+                            {{
+                              isEn()
+                                ? ('View all ' + post._commentsCount + ' comments')
+                                : ('Xem tất cả ' + post._commentsCount + ' bình luận')
+                            }}
+                          </span>
+                          <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
                       }
-                    </div>
+                    }
                   </div>
                 }
               </article>
@@ -371,7 +495,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
       </div>
 
       <!-- Cột phải: Đọc nhiều nhất & Tác giả đề xuất -->
-      <aside class="w-80 hidden lg:block sticky top-20 self-start space-y-6">
+      <aside class="w-80 flex-shrink-0 hidden lg:block sticky top-20 self-start space-y-6">
         <div class="relative">
           <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i class="fa-solid fa-magnifying-glass"></i></span>
           <input
@@ -431,7 +555,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
                 <button
                   type="button"
                   (click)="toggleFollow(item.user.id, item.user.display_name)"
-                  class="text-[11px] font-semibold px-3.5 py-1.5 rounded-lg transition whitespace-nowrap flex-shrink-0"
+                  class="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition whitespace-nowrap flex-shrink-0"
                   [class]="follows.isFollowing(item.user.id)
                     ? 'bg-cardBg hover:bg-borderDark text-gray-200 border border-borderDark'
                     : 'bg-substackOrange hover:bg-substackOrangeHover text-white'"
@@ -614,6 +738,9 @@ export class HomeComponent implements OnInit, OnDestroy {
   openMenuPostId = signal<any>(null);
   expandedComments = signal<Record<string, boolean>>({});
   commentsByPost = signal<Record<string, any[]>>({});
+  loadingComments = signal<Record<string, boolean>>({});
+  sendingComment = signal<Record<string, boolean>>({});
+  commentsError = signal<Record<string, boolean>>({});
   commentDrafts: Record<string, string> = {};
 
   reportTarget = signal<{ type: 'post' | 'comment'; postId: number; commentId?: number } | null>(null);
@@ -1060,7 +1187,8 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   isSelf(authorId: any): boolean {
     const me = this.auth.currentUser();
-    return Boolean(me && String(me.id) === String(authorId));
+    if (!me || authorId == null || authorId === '') return false;
+    return String(me.id) === String(authorId);
   }
 
   async toggleFollowFromModal(authorId: any, authorName?: string): Promise<void> {
@@ -1114,15 +1242,34 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
   }
 
+  getPreviewComments(postId: any): any[] {
+    return (this.commentsByPost()[postId] || []).slice(0, 3);
+  }
+
   async toggleComments(postId: any): Promise<void> {
     const open = !this.expandedComments()[postId];
     this.expandedComments.update((m) => ({ ...m, [postId]: open }));
     if (open) {
-      try {
-        const res = await this.interactions.getComments(postId);
-        const list = Array.isArray(res?.data) ? res.data.slice(-5).reverse() : [];
-        this.commentsByPost.update((m) => ({ ...m, [postId]: list }));
-      } catch {}
+      await this.fetchComments(postId);
+    }
+  }
+
+  async fetchComments(postId: any): Promise<void> {
+    this.loadingComments.update((m) => ({ ...m, [postId]: true }));
+    this.commentsError.update((m) => ({ ...m, [postId]: false }));
+    try {
+      const res = await this.interactions.getComments(postId);
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      const sorted = [...rows].sort(
+        (a: any, b: any) =>
+          new Date(b?.created_at || 0).getTime() - new Date(a?.created_at || 0).getTime() ||
+          Number(b?.id || 0) - Number(a?.id || 0)
+      );
+      this.commentsByPost.update((m) => ({ ...m, [postId]: sorted }));
+    } catch {
+      this.commentsError.update((m) => ({ ...m, [postId]: true }));
+    } finally {
+      this.loadingComments.update((m) => ({ ...m, [postId]: false }));
     }
   }
 
@@ -1132,12 +1279,21 @@ export class HomeComponent implements OnInit, OnDestroy {
       return;
     }
     const content = (this.commentDrafts[post.id] || '').trim();
-    if (!content) return;
+    if (!content || this.sendingComment()[post.id]) return;
 
+    this.sendingComment.update((m) => ({ ...m, [post.id]: true }));
     try {
       const res = await this.interactions.createComment(post.id, content);
       this.commentDrafts[post.id] = '';
-      const newCmt = res?.data || { id: Date.now(), content, author: this.auth.currentUser() };
+      const raw = res?.data;
+      const newCmt = {
+        ...(raw || {}),
+        id: raw?.id ?? Date.now(),
+        content: raw?.content ?? content,
+        user_id: raw?.user_id ?? this.auth.currentUser()?.id,
+        author: raw?.author || this.auth.currentUser(),
+        created_at: raw?.created_at || new Date().toISOString(),
+      };
       this.commentsByPost.update((m) => ({ ...m, [post.id]: [newCmt, ...(m[post.id] || [])] }));
       post._commentsCount = (post._commentsCount || 0) + 1;
       this.toast.show(this.isEn() ? 'Comment posted.' : 'Đã gửi bình luận.', 'success');
@@ -1146,6 +1302,8 @@ export class HomeComponent implements OnInit, OnDestroy {
         err?.message || (this.isEn() ? 'Could not post comment.' : 'Lỗi gửi bình luận.'),
         'error'
       );
+    } finally {
+      this.sendingComment.update((m) => ({ ...m, [post.id]: false }));
     }
   }
 
@@ -1267,6 +1425,22 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   stripHtml(html: unknown): string {
     return String(html || '').replace(/<[^>]*>?/gm, '');
+  }
+
+  formatRelativeTime(dateStr?: string): string {
+    if (!dateStr) return '';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
+    const en = this.isEn();
+    if (diffSec < 60) return en ? 'Just now' : 'Vừa xong';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return en ? `${diffMin}m` : `${diffMin} phút`;
+    const diffHour = Math.floor(diffMin / 60);
+    if (diffHour < 24) return en ? `${diffHour}h` : `${diffHour} giờ`;
+    const diffDay = Math.floor(diffHour / 24);
+    if (diffDay < 7) return en ? `${diffDay}d` : `${diffDay} ngày`;
+    return this.formatDate(dateStr);
   }
 
   formatDate(dateStr: string): string {

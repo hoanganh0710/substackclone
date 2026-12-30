@@ -5,6 +5,11 @@ import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthPayload, User, UserRole } from '../models/auth.model';
 
+type SessionAuthPayload = Partial<AuthPayload> & {
+  sessionToken?: string;
+  session_token?: string;
+};
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   // Dùng HttpBackend để gọi refresh/logout tránh vòng lặp vô hạn với AuthInterceptor
@@ -53,6 +58,7 @@ export class AuthService {
     const raw = (localStorage.getItem('auth_token') || '').trim();
     if (raw && (raw.startsWith('token-') || raw.startsWith('session-') || raw.split('.').length !== 3)) {
       localStorage.removeItem('auth_token');
+      localStorage.removeItem('token');
       this._token.set('');
     }
   }
@@ -61,8 +67,16 @@ export class AuthService {
     return (localStorage.getItem('auth_token') || localStorage.getItem('token') || '').trim();
   }
 
+  getSessionToken(): string {
+    return (
+      localStorage.getItem('session_token') ||
+      localStorage.getItem('refresh_token') ||
+      ''
+    ).trim();
+  }
+
   getRefreshToken(): string {
-    return (localStorage.getItem('refresh_token') || '').trim();
+    return this.getSessionToken();
   }
 
   private readStoredUser(): User | null {
@@ -75,28 +89,33 @@ export class AuthService {
     }
   }
 
-  extractAuthPayload(payload: any): AuthPayload {
+  extractAuthPayload(payload: any): AuthPayload & { sessionToken: string } {
     const src = payload && typeof payload === 'object' ? payload : {};
     const nested = src.data && typeof src.data === 'object' ? src.data : {};
     const token =
       src.token || src.accessToken || src.access_token ||
       nested.token || nested.accessToken || nested.access_token || '';
-    const refreshToken =
+    const sessionToken =
+      src.sessionToken || src.session_token ||
+      nested.sessionToken || nested.session_token ||
       src.refreshToken || src.refresh_token ||
       nested.refreshToken || nested.refresh_token || '';
     const user = src.user || nested.user || null;
-    return { token, refreshToken, user };
+    return { token, refreshToken: sessionToken, sessionToken, user };
   }
 
-  setSession(data: Partial<AuthPayload>): void {
+  setSession(data: SessionAuthPayload): void {
     if (data.token) {
       const clean = String(data.token).trim();
       localStorage.setItem('auth_token', clean);
       localStorage.setItem('token', clean);
       this._token.set(clean);
     }
-    if (data.refreshToken) {
-      localStorage.setItem('refresh_token', String(data.refreshToken).trim());
+    const nextSessionToken =
+      data.sessionToken || data.session_token || data.refreshToken;
+    if (nextSessionToken) {
+      localStorage.setItem('session_token', String(nextSessionToken).trim());
+      localStorage.removeItem('refresh_token');
     }
     if (data.user) {
       const normalizedUser: User = {
@@ -125,7 +144,7 @@ export class AuthService {
   }
 
   clearSession(): void {
-    ['auth_token', 'token', 'refresh_token', 'current_user', 'auth_user']
+    ['auth_token', 'token', 'session_token', 'refresh_token', 'current_user', 'auth_user']
       .forEach((k) => localStorage.removeItem(k));
     this._token.set('');
     this._user.set(null);
@@ -139,11 +158,11 @@ export class AuthService {
         { withCredentials: true }
       )
     );
-    const { token, refreshToken, user } = this.extractAuthPayload(res);
+    const { token, sessionToken, user } = this.extractAuthPayload(res);
     if (!res?.success || !token) {
       return { success: false, message: res?.message || 'Đăng nhập thất bại.' };
     }
-    this.setSession({ token, refreshToken, user });
+    this.setSession({ token, sessionToken, user });
     return { success: true, user: this._user() ?? undefined };
   }
 
@@ -152,20 +171,20 @@ export class AuthService {
 
     this.refreshPromise = (async () => {
       try {
-        const rt = this.getRefreshToken();
+        const st = this.getSessionToken();
         const raw = await firstValueFrom(
           this.rawHttp.post<any>(
             `${this.apiBaseUrl}/auth/refresh`,
-            rt ? { refreshToken: rt } : {},
+            st ? { sessionToken: st } : {},
             { withCredentials: true }
           )
         );
-        const { token, refreshToken, user } = this.extractAuthPayload(raw);
+        const { token, sessionToken, user } = this.extractAuthPayload(raw);
         if (!token) {
           this.clearSession();
           return null;
         }
-        this.setSession({ token, refreshToken, user });
+        this.setSession({ token, sessionToken, user });
         return token;
       } catch {
         this.clearSession();
@@ -198,21 +217,12 @@ export class AuthService {
         const roleFromId = (id: number): string =>
           id === 1 ? 'admin' : id === 2 ? 'blogger' : 'user';
 
-        let jwtRole = '';
-        try {
-          const part = token.split('.')[1]?.replace(/-/g, '+').replace(/_/g, '/');
-          if (part) {
-            const padded = part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '=');
-            const payload = JSON.parse(atob(padded));
-            jwtRole = payload?.role
-              ? String(payload.role).toLowerCase()
-              : payload?.role_id != null
-                ? roleFromId(Number(payload.role_id))
-                : '';
-          }
-        } catch {
-          jwtRole = '';
-        }
+        const payload = this.decodeJwtPayload(token);
+        const jwtRole = payload?.['role']
+          ? String(payload['role']).toLowerCase()
+          : payload?.['role_id'] != null
+            ? roleFromId(Number(payload['role_id']))
+            : '';
 
         const freshRole =
           freshUser.role_id != null
@@ -232,12 +242,12 @@ export class AuthService {
   }
 
   async logout(redirectToHome = true): Promise<void> {
-    const rt = this.getRefreshToken();
+    const st = this.getSessionToken();
     try {
       await firstValueFrom(
         this.rawHttp.post(
           `${this.apiBaseUrl}/auth/logout`,
-          rt ? { refreshToken: rt } : {},
+          st ? { sessionToken: st } : {},
           { withCredentials: true }
         )
       );
@@ -256,7 +266,8 @@ export class AuthService {
     if (parts.length !== 3) return null;
     try {
       const normalized = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      return JSON.parse(atob(normalized));
+      const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+      return JSON.parse(atob(padded));
     } catch {
       return null;
     }

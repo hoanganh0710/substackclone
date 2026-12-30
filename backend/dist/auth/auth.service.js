@@ -34,7 +34,7 @@ let AuthService = class AuthService {
     OTP_TTL_MS = 10 * 60 * 1000;
     MAX_OTP_ATTEMPTS = 5;
     ACCESS_TTL_SEC = 60 * 15;
-    REFRESH_TTL_SEC = 60 * 60 * 24 * 7;
+    SESSION_TTL_SEC = 60 * 60 * 24 * 7;
     constructor(userRepo, roleRepo, refreshRepo, mailService, jwtService) {
         this.userRepo = userRepo;
         this.roleRepo = roleRepo;
@@ -147,7 +147,7 @@ let AuthService = class AuthService {
         const secret = (0, jwt_auth_guard_1.getJwtSecret)();
         const userId = Number(user.id);
         const accessJti = crypto.randomUUID();
-        const refreshJti = crypto.randomUUID();
+        const sessionJti = crypto.randomUUID();
         const token = this.jwtService.sign({
             sub: userId,
             role: roleName,
@@ -161,26 +161,26 @@ let AuthService = class AuthService {
             issuer: jwt_auth_guard_1.JWT_ISSUER,
             audience: jwt_auth_guard_1.JWT_AUDIENCE,
         });
-        const refreshToken = this.jwtService.sign({
+        const sessionToken = this.jwtService.sign({
             sub: userId,
             role: roleName,
-            jti: refreshJti,
+            jti: sessionJti,
             typ: 'refresh',
         }, {
             secret,
-            expiresIn: this.REFRESH_TTL_SEC,
+            expiresIn: this.SESSION_TTL_SEC,
             issuer: jwt_auth_guard_1.JWT_ISSUER,
             audience: jwt_auth_guard_1.JWT_AUDIENCE,
         });
         const entity = this.refreshRepo.create({
-            jti: refreshJti,
+            jti: sessionJti,
             user_id: String(userId),
-            token_hash: this.hashHex(refreshToken),
-            expires_at: new Date(Date.now() + this.REFRESH_TTL_SEC * 1000),
+            token_hash: this.hashHex(sessionToken),
+            expires_at: new Date(Date.now() + this.SESSION_TTL_SEC * 1000),
             revoked_at: null,
         });
         await this.refreshRepo.save(entity);
-        return { token, refreshToken, expiresIn: this.ACCESS_TTL_SEC };
+        return { token, sessionToken, expiresIn: this.ACCESS_TTL_SEC };
     }
     async buildAuthResponse(user, message, extra = {}) {
         const roleName = await this.resolveRoleName(user);
@@ -190,12 +190,13 @@ let AuthService = class AuthService {
             ...extra,
             message,
             token: pair.token,
-            refreshToken: pair.refreshToken,
+            sessionToken: pair.sessionToken,
+            refreshToken: pair.sessionToken,
             expires_in: pair.expiresIn,
             user: this.formatUser(user, roleName),
         };
     }
-    verifyRefreshPayload(raw) {
+    verifySessionPayload(raw) {
         try {
             const payload = this.jwtService.verify(raw, {
                 secret: (0, jwt_auth_guard_1.getJwtSecret)(),
@@ -224,35 +225,39 @@ let AuthService = class AuthService {
         const roleName = await this.resolveRoleName(user);
         return this.formatUser(user, roleName);
     }
-    async refreshSession(refreshTokenRaw) {
-        const raw = String(refreshTokenRaw || '').trim();
+    async refreshSession(sessionTokenRaw) {
+        const raw = String(sessionTokenRaw || '').trim();
         if (!raw) {
-            throw new common_1.UnauthorizedException('Thiếu refresh token.');
+            throw new common_1.UnauthorizedException('Thiếu session token.');
         }
-        const payload = this.verifyRefreshPayload(raw);
+        const payload = this.verifySessionPayload(raw);
         if (!payload?.jti) {
-            throw new common_1.UnauthorizedException('Refresh token không hợp lệ.');
+            throw new common_1.UnauthorizedException('Session token không hợp lệ.');
         }
         const record = await this.refreshRepo.findOne({
             where: { jti: payload.jti },
         });
         if (!record) {
-            throw new common_1.UnauthorizedException('Refresh token không tồn tại.');
+            throw new common_1.UnauthorizedException('Session token không tồn tại.');
         }
         const now = new Date();
-        if (record.revoked_at !== null) {
+        if (!this.timingSafeHexEqual(record.token_hash, this.hashHex(raw))) {
             await this.refreshRepo.update({ user_id: record.user_id, revoked_at: (0, typeorm_2.IsNull)() }, { revoked_at: now });
-            throw new common_1.UnauthorizedException('Refresh token đã bị thu hồi. Vui lòng đăng nhập lại.');
+            throw new common_1.UnauthorizedException('Session token không khớp.');
         }
         if (record.expires_at.getTime() <= now.getTime()) {
             await this.refreshRepo.update({ id: record.id }, { revoked_at: now });
-            throw new common_1.UnauthorizedException('Refresh token đã hết hạn.');
+            throw new common_1.UnauthorizedException('Session token đã hết hạn.');
         }
-        if (!this.timingSafeHexEqual(record.token_hash, this.hashHex(raw))) {
+        const rotateResult = await this.refreshRepo.update({
+            id: record.id,
+            revoked_at: (0, typeorm_2.IsNull)(),
+            expires_at: (0, typeorm_2.MoreThan)(now),
+        }, { revoked_at: now });
+        if (!rotateResult.affected) {
             await this.refreshRepo.update({ user_id: record.user_id, revoked_at: (0, typeorm_2.IsNull)() }, { revoked_at: now });
-            throw new common_1.UnauthorizedException('Refresh token không khớp.');
+            throw new common_1.UnauthorizedException('Session token đã bị thu hồi. Vui lòng đăng nhập lại.');
         }
-        await this.refreshRepo.update({ id: record.id }, { revoked_at: now });
         const user = await this.userRepo.findOne({
             where: { id: String(payload.sub) },
         });
@@ -261,11 +266,11 @@ let AuthService = class AuthService {
         }
         return this.buildAuthResponse(user, 'Làm mới phiên thành công.');
     }
-    async revokeRefreshToken(refreshTokenRaw) {
-        const raw = String(refreshTokenRaw || '').trim();
+    async revokeSessionToken(sessionTokenRaw) {
+        const raw = String(sessionTokenRaw || '').trim();
         if (!raw)
             return;
-        const payload = this.verifyRefreshPayload(raw);
+        const payload = this.verifySessionPayload(raw);
         if (!payload?.jti)
             return;
         await this.refreshRepo.update({ jti: payload.jti, revoked_at: (0, typeorm_2.IsNull)() }, { revoked_at: new Date() });
@@ -331,7 +336,7 @@ let AuthService = class AuthService {
             if (existingUser.banned_at) {
                 throw new common_1.ForbiddenException('Tài khoản này đã bị khóa.');
             }
-            return this.buildAuthResponse(existingUser, 'Tài khoản đã được xác thực.', { next_step: 'profile' });
+            throw new common_1.BadRequestException('Email này đã được đăng ký và xác thực. Vui lòng đăng nhập.');
         }
         const pending = this.pendingStore.get(email);
         if (!pending) {
@@ -389,22 +394,18 @@ let AuthService = class AuthService {
                 : 'Đã tạo mã OTP mới (chưa gửi được SMTP).',
         };
     }
-    async completeOnboarding(dto) {
-        const email = (dto.email || '').trim().toLowerCase();
-        if (!email)
-            throw new common_1.BadRequestException('Thiếu địa chỉ email để hoàn thiện hồ sơ.');
-        const user = await this.userRepo
-            .createQueryBuilder('u')
-            .where('LOWER(u.email) = :email', { email })
-            .getOne();
+    async completeOnboarding(userId, dto) {
+        const user = await this.userRepo.findOne({
+            where: { id: String(userId) },
+        });
         if (!user) {
-            throw new common_1.BadRequestException('Tài khoản chưa được xác thực OTP nên chưa tồn tại.');
+            throw new common_1.UnauthorizedException('Tài khoản không tồn tại.');
         }
         if (user.banned_at) {
             throw new common_1.ForbiddenException('Tài khoản này đã bị khóa.');
         }
         if (dto.handle !== undefined && dto.handle.trim() !== '') {
-            user.handle = await this.generateUniqueHandle(dto.handle, email, user.id);
+            user.handle = await this.generateUniqueHandle(dto.handle, user.email, user.id);
         }
         if (dto.display_name !== undefined) {
             const cleanName = dto.display_name.trim();

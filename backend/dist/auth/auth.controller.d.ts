@@ -12,7 +12,6 @@ interface VerifyEmailPayload {
     code?: string;
 }
 interface CompleteProfilePayload {
-    email: string;
     display_name?: string;
     handle?: string;
     bio?: string;
@@ -32,6 +31,7 @@ export declare class AuthController {
     verifyEmail(body: VerifyEmailPayload, req: any, res: any): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -55,9 +55,10 @@ export declare class AuthController {
         otp_sent: boolean;
         message: string;
     }>;
-    onboarding(body: CompleteProfilePayload, req: any, res: any): Promise<{
+    onboarding(user: AuthenticatedActor, body: CompleteProfilePayload, req: any, res: any): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -74,9 +75,10 @@ export declare class AuthController {
         };
         success: boolean;
     }>;
-    completeProfile(body: CompleteProfilePayload, req: any, res: any): Promise<{
+    completeProfile(user: AuthenticatedActor, body: CompleteProfilePayload, req: any, res: any): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -99,6 +101,7 @@ export declare class AuthController {
     }, req: any, res: any): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -116,10 +119,12 @@ export declare class AuthController {
         success: boolean;
     }>;
     refresh(body: {
+        sessionToken?: string;
         refreshToken?: string;
     }, req: any, res: any): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -137,6 +142,7 @@ export declare class AuthController {
         success: boolean;
     }>;
     logout(body: {
+        sessionToken?: string;
         refreshToken?: string;
     }, req: any, res: any): Promise<{
         success: boolean;

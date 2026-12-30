@@ -30,7 +30,6 @@ interface VerifyEmailPayload {
 }
 
 interface CompleteProfilePayload {
-  email: string;
   display_name?: string;
   handle?: string;
   bio?: string;
@@ -61,13 +60,14 @@ function isHttpsRequest(req?: any): boolean {
 }
 
 function buildCookieParts(
+  name: string,
   value: string,
   maxAgeSec: number,
   secure: boolean,
 ): string {
   const domain = String(process.env.COOKIE_DOMAIN || '').trim();
   const parts = [
-    `refresh_token=${value}`,
+    `${name}=${value}`,
     'HttpOnly',
     'Path=/api/auth',
     `Max-Age=${maxAgeSec}`,
@@ -78,18 +78,30 @@ function buildCookieParts(
   return parts.join('; ');
 }
 
-function setRefreshCookie(res: any, refreshToken: string, req?: any) {
+function setSessionCookie(res: any, sessionToken: string, req?: any) {
   const secure = isHttpsRequest(req);
-  const maxAge = Number(process.env.REFRESH_COOKIE_MAX_AGE || 604800);
+  const maxAge = Number(
+    process.env.SESSION_COOKIE_MAX_AGE ||
+      process.env.REFRESH_COOKIE_MAX_AGE ||
+      604800,
+  );
   res.setHeader(
     'Set-Cookie',
-    buildCookieParts(encodeURIComponent(refreshToken), maxAge, secure),
+    buildCookieParts(
+      'session_token',
+      encodeURIComponent(sessionToken),
+      maxAge,
+      secure,
+    ),
   );
 }
 
-function clearRefreshCookie(res: any, req?: any) {
+function clearSessionCookies(res: any, req?: any) {
   const secure = isHttpsRequest(req);
-  res.setHeader('Set-Cookie', buildCookieParts('', 0, secure));
+  res.setHeader('Set-Cookie', [
+    buildCookieParts('session_token', '', 0, secure),
+    buildCookieParts('refresh_token', '', 0, secure),
+  ]);
 }
 
 @Controller('auth')
@@ -109,7 +121,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: any,
   ) {
     const data = await this.authService.verifyEmail(body);
-    if (data.refreshToken) setRefreshCookie(res, data.refreshToken, req);
+    if (data.sessionToken) setSessionCookie(res, data.sessionToken, req);
     return data;
   }
 
@@ -120,26 +132,30 @@ export class AuthController {
   }
 
   @Post('onboarding')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async onboarding(
+    @CurrentUser() user: AuthenticatedActor,
     @Body() body: CompleteProfilePayload,
     @Req() req: any,
     @Res({ passthrough: true }) res: any,
   ) {
-    const data = await this.authService.completeOnboarding(body);
-    if (data.refreshToken) setRefreshCookie(res, data.refreshToken, req);
+    const data = await this.authService.completeOnboarding(user.id, body);
+    if (data.sessionToken) setSessionCookie(res, data.sessionToken, req);
     return data;
   }
 
   @Post('complete-profile')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async completeProfile(
+    @CurrentUser() user: AuthenticatedActor,
     @Body() body: CompleteProfilePayload,
     @Req() req: any,
     @Res({ passthrough: true }) res: any,
   ) {
-    const data = await this.authService.completeOnboarding(body);
-    if (data.refreshToken) setRefreshCookie(res, data.refreshToken, req);
+    const data = await this.authService.completeOnboarding(user.id, body);
+    if (data.sessionToken) setSessionCookie(res, data.sessionToken, req);
     return data;
   }
 
@@ -151,36 +167,43 @@ export class AuthController {
     @Res({ passthrough: true }) res: any,
   ) {
     const data = await this.authService.login(body);
-    if (data.refreshToken) setRefreshCookie(res, data.refreshToken, req);
+    if (data.sessionToken) setSessionCookie(res, data.sessionToken, req);
     return data;
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   async refresh(
-    @Body() body: { refreshToken?: string },
+    @Body() body: { sessionToken?: string; refreshToken?: string },
     @Req() req: any,
     @Res({ passthrough: true }) res: any,
   ) {
     const cookies = parseCookies(req);
-    const token = body?.refreshToken || cookies.refresh_token;
+    const token =
+      body?.sessionToken ||
+      body?.refreshToken ||
+      cookies.session_token ||
+      cookies.refresh_token;
     const data = await this.authService.refreshSession(token);
-    if (data.refreshToken) setRefreshCookie(res, data.refreshToken, req);
+    if (data.sessionToken) setSessionCookie(res, data.sessionToken, req);
     return data;
   }
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(
-    @Body() body: { refreshToken?: string },
+    @Body() body: { sessionToken?: string; refreshToken?: string },
     @Req() req: any,
     @Res({ passthrough: true }) res: any,
   ) {
     const cookies = parseCookies(req);
-    await this.authService.revokeRefreshToken(
-      body?.refreshToken || cookies.refresh_token,
+    await this.authService.revokeSessionToken(
+      body?.sessionToken ||
+        body?.refreshToken ||
+        cookies.session_token ||
+        cookies.refresh_token,
     );
-    clearRefreshCookie(res, req);
+    clearSessionCookies(res, req);
     return { success: true, message: 'Đã đăng xuất.' };
   }
 

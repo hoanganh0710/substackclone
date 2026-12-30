@@ -11,7 +11,6 @@ interface RegisterPayload {
     handle?: string;
 }
 interface CompleteProfilePayload {
-    email: string;
     display_name?: string;
     handle?: string;
     bio?: string;
@@ -28,7 +27,7 @@ export declare class AuthService {
     private readonly OTP_TTL_MS;
     private readonly MAX_OTP_ATTEMPTS;
     private readonly ACCESS_TTL_SEC;
-    private readonly REFRESH_TTL_SEC;
+    private readonly SESSION_TTL_SEC;
     constructor(userRepo: Repository<User>, roleRepo: Repository<Role>, refreshRepo: Repository<RefreshToken>, mailService: MailService, jwtService: JwtService);
     private generateOtp;
     private hashHex;
@@ -41,7 +40,7 @@ export declare class AuthService {
     private formatUser;
     private issueTokenPair;
     private buildAuthResponse;
-    private verifyRefreshPayload;
+    private verifySessionPayload;
     getCurrentUserProfile(userId: number): Promise<{
         id: string;
         role_id: string;
@@ -54,9 +53,10 @@ export declare class AuthService {
         preferred_language: string;
         email_verified: boolean;
     }>;
-    refreshSession(refreshTokenRaw?: string): Promise<{
+    refreshSession(sessionTokenRaw?: string): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -73,7 +73,7 @@ export declare class AuthService {
         };
         success: boolean;
     }>;
-    revokeRefreshToken(refreshTokenRaw?: string): Promise<void>;
+    revokeSessionToken(sessionTokenRaw?: string): Promise<void>;
     register(dto: RegisterPayload): Promise<{
         success: boolean;
         pending_verification: boolean;
@@ -88,6 +88,7 @@ export declare class AuthService {
     }): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -111,9 +112,10 @@ export declare class AuthService {
         otp_sent: boolean;
         message: string;
     }>;
-    completeOnboarding(dto: CompleteProfilePayload): Promise<{
+    completeOnboarding(userId: number, dto: CompleteProfilePayload): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {
@@ -136,6 +138,7 @@ export declare class AuthService {
     }): Promise<{
         message: string;
         token: string;
+        sessionToken: string;
         refreshToken: string;
         expires_in: number;
         user: {

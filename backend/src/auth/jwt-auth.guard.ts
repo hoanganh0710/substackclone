@@ -144,14 +144,19 @@ export class OptionalJwtAuthGuard implements CanActivate {
     const req = context.switchToHttp().getRequest();
     const token = extractBearerToken(req);
 
+    // Không có Bearer token -> coi là khách
     if (!token) {
       req.user = extractLegacyActorFromRequest(req);
       return true;
     }
 
+    // Có gửi Bearer token nhưng hết hạn/sai chữ ký -> trả 401 để frontend tự refresh sessionToken
     const actor = verifyAccessPayload(this.jwtService, token);
-    // Token hết hạn/không hợp lệ ở guard tùy chọn -> bỏ qua, không chặn 401
-    req.user = actor || extractLegacyActorFromRequest(req) || null;
+    if (!actor) {
+      throw new UnauthorizedException('Token không hợp lệ hoặc đã hết hạn.');
+    }
+
+    req.user = actor;
     return true;
   }
 }

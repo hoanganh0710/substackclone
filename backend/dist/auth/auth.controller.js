@@ -37,10 +37,10 @@ function isHttpsRequest(req) {
     const cfVisitor = String(req?.headers?.['cf-visitor'] || '').toLowerCase();
     return proto.includes('https') || cfVisitor.includes('"scheme":"https"');
 }
-function buildCookieParts(value, maxAgeSec, secure) {
+function buildCookieParts(name, value, maxAgeSec, secure) {
     const domain = String(process.env.COOKIE_DOMAIN || '').trim();
     const parts = [
-        `refresh_token=${value}`,
+        `${name}=${value}`,
         'HttpOnly',
         'Path=/api/auth',
         `Max-Age=${maxAgeSec}`,
@@ -52,14 +52,19 @@ function buildCookieParts(value, maxAgeSec, secure) {
         parts.push('Secure');
     return parts.join('; ');
 }
-function setRefreshCookie(res, refreshToken, req) {
+function setSessionCookie(res, sessionToken, req) {
     const secure = isHttpsRequest(req);
-    const maxAge = Number(process.env.REFRESH_COOKIE_MAX_AGE || 604800);
-    res.setHeader('Set-Cookie', buildCookieParts(encodeURIComponent(refreshToken), maxAge, secure));
+    const maxAge = Number(process.env.SESSION_COOKIE_MAX_AGE ||
+        process.env.REFRESH_COOKIE_MAX_AGE ||
+        604800);
+    res.setHeader('Set-Cookie', buildCookieParts('session_token', encodeURIComponent(sessionToken), maxAge, secure));
 }
-function clearRefreshCookie(res, req) {
+function clearSessionCookies(res, req) {
     const secure = isHttpsRequest(req);
-    res.setHeader('Set-Cookie', buildCookieParts('', 0, secure));
+    res.setHeader('Set-Cookie', [
+        buildCookieParts('session_token', '', 0, secure),
+        buildCookieParts('refresh_token', '', 0, secure),
+    ]);
 }
 let AuthController = class AuthController {
     authService;
@@ -71,43 +76,49 @@ let AuthController = class AuthController {
     }
     async verifyEmail(body, req, res) {
         const data = await this.authService.verifyEmail(body);
-        if (data.refreshToken)
-            setRefreshCookie(res, data.refreshToken, req);
+        if (data.sessionToken)
+            setSessionCookie(res, data.sessionToken, req);
         return data;
     }
     resendOtp(body) {
         return this.authService.resendOtp(body);
     }
-    async onboarding(body, req, res) {
-        const data = await this.authService.completeOnboarding(body);
-        if (data.refreshToken)
-            setRefreshCookie(res, data.refreshToken, req);
+    async onboarding(user, body, req, res) {
+        const data = await this.authService.completeOnboarding(user.id, body);
+        if (data.sessionToken)
+            setSessionCookie(res, data.sessionToken, req);
         return data;
     }
-    async completeProfile(body, req, res) {
-        const data = await this.authService.completeOnboarding(body);
-        if (data.refreshToken)
-            setRefreshCookie(res, data.refreshToken, req);
+    async completeProfile(user, body, req, res) {
+        const data = await this.authService.completeOnboarding(user.id, body);
+        if (data.sessionToken)
+            setSessionCookie(res, data.sessionToken, req);
         return data;
     }
     async login(body, req, res) {
         const data = await this.authService.login(body);
-        if (data.refreshToken)
-            setRefreshCookie(res, data.refreshToken, req);
+        if (data.sessionToken)
+            setSessionCookie(res, data.sessionToken, req);
         return data;
     }
     async refresh(body, req, res) {
         const cookies = parseCookies(req);
-        const token = body?.refreshToken || cookies.refresh_token;
+        const token = body?.sessionToken ||
+            body?.refreshToken ||
+            cookies.session_token ||
+            cookies.refresh_token;
         const data = await this.authService.refreshSession(token);
-        if (data.refreshToken)
-            setRefreshCookie(res, data.refreshToken, req);
+        if (data.sessionToken)
+            setSessionCookie(res, data.sessionToken, req);
         return data;
     }
     async logout(body, req, res) {
         const cookies = parseCookies(req);
-        await this.authService.revokeRefreshToken(body?.refreshToken || cookies.refresh_token);
-        clearRefreshCookie(res, req);
+        await this.authService.revokeSessionToken(body?.sessionToken ||
+            body?.refreshToken ||
+            cookies.session_token ||
+            cookies.refresh_token);
+        clearSessionCookies(res, req);
         return { success: true, message: 'Đã đăng xuất.' };
     }
     async me(user) {
@@ -143,22 +154,26 @@ __decorate([
 ], AuthController.prototype, "resendOtp", null);
 __decorate([
     (0, common_1.Post)('onboarding'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
-    __param(0, (0, common_1.Body)()),
-    __param(1, (0, common_1.Req)()),
-    __param(2, (0, common_1.Res)({ passthrough: true })),
+    __param(0, (0, jwt_auth_guard_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __param(3, (0, common_1.Res)({ passthrough: true })),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object, Object]),
+    __metadata("design:paramtypes", [Object, Object, Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "onboarding", null);
 __decorate([
     (0, common_1.Post)('complete-profile'),
+    (0, common_1.UseGuards)(jwt_auth_guard_1.JwtAuthGuard),
     (0, common_1.HttpCode)(common_1.HttpStatus.OK),
-    __param(0, (0, common_1.Body)()),
-    __param(1, (0, common_1.Req)()),
-    __param(2, (0, common_1.Res)({ passthrough: true })),
+    __param(0, (0, jwt_auth_guard_1.CurrentUser)()),
+    __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Req)()),
+    __param(3, (0, common_1.Res)({ passthrough: true })),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object, Object]),
+    __metadata("design:paramtypes", [Object, Object, Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "completeProfile", null);
 __decorate([

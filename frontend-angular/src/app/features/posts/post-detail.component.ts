@@ -1,6 +1,4 @@
-
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -16,17 +14,60 @@ import { SanitizeService } from '../../core/services/sanitize.service';
 import { AvatarComponent } from '../../shared/components/avatar.component';
 import { ViewsService } from '../../core/services/views.service';
 
-
-
-
 interface TagBadge {
   label: string;
   slug: string;
 }
 
+interface CommentThread {
+  root: any;
+  replies: any[];
+}
+
 @Component({
   selector: 'app-post-detail',
-  imports: [RouterLink, FormsModule, NgTemplateOutlet, AvatarComponent],
+  imports: [RouterLink, FormsModule, AvatarComponent],
+  styles: [
+    `
+      .article-body {
+        color: #e5e7eb;
+        font-size: 0.975rem;
+        line-height: 1.8;
+        overflow-wrap: anywhere;
+      }
+      .article-body :is(img, video, iframe) {
+        max-width: 100%;
+        height: auto;
+        border-radius: 0.75rem;
+        margin: 1rem auto;
+        display: block;
+      }
+      .article-body figure {
+        margin: 1.25rem 0;
+        text-align: center;
+      }
+      .article-body figcaption {
+        font-size: 0.75rem;
+        color: #9ca3af;
+        margin-top: 0.4rem;
+        font-style: italic;
+      }
+      .article-body :is(p, h1, h2, h3, h4, ul, ol, blockquote) {
+        margin-bottom: 1rem;
+      }
+      .article-body blockquote {
+        border-left: 3px solid #ff6719;
+        padding-left: 1rem;
+        color: #d1d5db;
+        font-style: italic;
+      }
+      .article-body table {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+      }
+    `,
+  ],
   template: `
     <div class="max-w-3xl mx-auto w-full space-y-6 py-2">
       <!-- Thanh điều hướng trên cùng -->
@@ -192,7 +233,7 @@ interface TagBadge {
           <span class="text-xs font-medium text-gray-400 tabular-nums">{{ reactionTotal() }} cảm xúc</span>
         </section>
 
-        <!-- Khu vực bình luận -->
+        <!-- Khu vực bình luận (2 cấp hiển thị: gốc mới nhất trên đầu, trả lời cũ→mới) -->
         <section class="bg-sidebarBg border border-borderDark rounded-3xl p-5 sm:p-7 space-y-5">
           <div class="flex items-center justify-between border-b border-borderDark pb-3.5">
             <h2 class="text-base font-bold text-white flex items-center gap-2.5">
@@ -201,11 +242,14 @@ interface TagBadge {
               </span>
               <span>Bình luận (<span class="tabular-nums">{{ comments().length }}</span>)</span>
             </h2>
+            <span class="text-[11px] text-gray-500 hidden sm:inline">Mới nhất lên đầu</span>
           </div>
 
           @if (replyTarget()) {
             <div class="bg-substackOrange/10 border border-substackOrange/30 rounded-xl px-4 py-2.5 text-xs flex items-center justify-between gap-3">
-              <span class="text-gray-200">Đang trả lời <strong class="text-white">{{ replyTarget()!.label }}</strong></span>
+              <span class="text-gray-200">
+                Đang trả lời <strong class="text-white">{{ replyTarget()!.label }}</strong>
+              </span>
               <button type="button" (click)="cancelReply()" class="text-substackOrange hover:underline font-semibold flex-shrink-0">Hủy</button>
             </div>
           }
@@ -225,93 +269,170 @@ interface TagBadge {
             </div>
           </form>
 
-          @if (comments().length === 0) {
+          @if (commentThreads().length === 0) {
             <div class="text-center py-8 bg-darkBg/50 border border-dashed border-borderDark rounded-2xl">
               <i class="fa-regular fa-comment-dots text-2xl text-gray-600 mb-2"></i>
               <p class="text-xs text-gray-400">Chưa có bình luận nào. Hãy là người đầu tiên chia sẻ!</p>
             </div>
           } @else {
-            <div class="space-y-3.5 pt-1">
-              @for (c of getReplies('root'); track c.id) {
-                <ng-container *ngTemplateOutlet="commentNode; context: { $implicit: c, depth: 0 }" />
+            <div class="divide-y divide-borderDark/60">
+              @for (thread of commentThreads(); track thread.root.id) {
+                @let c = thread.root;
+                @let rootParsed = parseCommentText(c.content);
+                @let rootMenuKey = 'cmt-' + c.id;
+                @let expanded = isThreadExpanded(c.id);
+                @let visibleReplies = expanded ? thread.replies : thread.replies.slice(0, 2);
+
+                <div class="py-4 first:pt-1 last:pb-1 space-y-3">
+                  <!-- Bình luận gốc (Cấp 0) -->
+                  <div class="flex items-start gap-3">
+                    <a
+                      [routerLink]="c.author?.handle ? '/profile' : null"
+                      [queryParams]="c.author?.handle ? { handle: c.author.handle } : null"
+                      class="flex-shrink-0 mt-0.5"
+                    >
+                      <app-avatar
+                        [src]="c.author?.avatar_url"
+                        [name]="c.author?.display_name || 'Thành viên'"
+                        [handle]="c.author?.handle"
+                        sizeClass="w-9 h-9"
+                        textClass="text-xs"
+                      />
+                    </a>
+
+                    <div class="flex-1 min-w-0 space-y-1.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                          <span class="text-xs sm:text-[13px] font-bold text-white truncate">{{ c.author?.display_name || 'Thành viên' }}</span>
+                          @if (c.author?.handle) {
+                            <span class="text-[11px] text-gray-400 truncate">&#64;{{ c.author.handle }}</span>
+                          }
+                          <span class="text-[11px] text-gray-500 flex-shrink-0">• {{ formatDate(c.created_at) }}</span>
+                        </div>
+
+                        <div class="flex items-center gap-1 text-[11px] flex-shrink-0">
+                          <button
+                            type="button"
+                            (click)="startReply(c.id, c.author?.display_name || 'Thành viên', c.author?.handle || '', c.id)"
+                            class="text-gray-400 hover:text-substackOrange font-semibold px-2 py-1 rounded-lg hover:bg-cardBg transition"
+                          >
+                            Trả lời
+                          </button>
+                          <div class="relative">
+                            <button type="button" (click)="toggleMenu(rootMenuKey)" class="text-gray-500 hover:text-white px-2 py-1 rounded-lg hover:bg-cardBg transition" title="Tùy chọn">
+                              <i class="fa-solid fa-ellipsis"></i>
+                            </button>
+                            @if (openMenuId() === rootMenuKey) {
+                              <div class="absolute right-0 mt-1 w-44 bg-cardBg border border-borderDark rounded-xl shadow-2xl py-1 z-30 text-[11px] overflow-hidden">
+                                <button type="button" (click)="copyCommentText(c.content)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-white/5 flex items-center gap-2">
+                                  <i class="fa-regular fa-copy text-gray-400"></i><span>Sao chép nội dung</span>
+                                </button>
+                                <button type="button" (click)="openReportModal('comment', post().id, c.id)" class="w-full px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/10 flex items-center gap-2">
+                                  <i class="fa-regular fa-flag"></i><span>Báo cáo bình luận</span>
+                                </button>
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="text-sm text-gray-200 leading-relaxed break-words">
+                        @if (rootParsed.mention) {
+                          <span class="text-xs font-semibold text-substackOrange mr-1.5">{{ rootParsed.mention }}</span>
+                        }
+                        <span class="whitespace-pre-line">{{ rootParsed.body }}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Toàn bộ phản hồi (Cấp 1 phẳng, 1 đường kẻ dọc duy nhất) -->
+                  @if (thread.replies.length > 0) {
+                    <div class="ml-5 sm:ml-11 pl-4 border-l-2 border-borderDark/80 space-y-3">
+                      @for (r of visibleReplies; track r.id) {
+                        @let rp = parseCommentText(r.content);
+                        @let replyMenuKey = 'cmt-' + r.id;
+
+                        <div class="flex items-start gap-2.5 bg-cardBg/50 hover:bg-cardBg/80 border border-borderDark/60 rounded-2xl px-3.5 py-3 transition">
+                          <app-avatar
+                            [src]="r.author?.avatar_url"
+                            [name]="r.author?.display_name || 'Thành viên'"
+                            [handle]="r.author?.handle"
+                            sizeClass="w-7 h-7"
+                            textClass="text-[10px]"
+                            class="flex-shrink-0 mt-0.5"
+                          />
+
+                          <div class="flex-1 min-w-0 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                                <span class="text-xs font-bold text-white truncate">{{ r.author?.display_name || 'Thành viên' }}</span>
+                                @if (r.author?.handle) {
+                                  <span class="text-[11px] text-gray-400 truncate">&#64;{{ r.author.handle }}</span>
+                                }
+                                <span class="text-[11px] text-gray-500 flex-shrink-0">• {{ formatDate(r.created_at) }}</span>
+                              </div>
+
+                              <div class="flex items-center gap-1 text-[11px] flex-shrink-0">
+                                <button
+                                  type="button"
+                                  (click)="startReply(r.id, r.author?.display_name || 'Thành viên', r.author?.handle || '', c.id)"
+                                  class="text-gray-400 hover:text-substackOrange font-semibold px-2 py-0.5 rounded-lg hover:bg-white/5 transition"
+                                >
+                                  Trả lời
+                                </button>
+                                <div class="relative">
+                                  <button type="button" (click)="toggleMenu(replyMenuKey)" class="text-gray-500 hover:text-white px-1.5 py-0.5 rounded-lg hover:bg-white/5 transition" title="Tùy chọn">
+                                    <i class="fa-solid fa-ellipsis"></i>
+                                  </button>
+                                  @if (openMenuId() === replyMenuKey) {
+                                    <div class="absolute right-0 mt-1 w-44 bg-sidebarBg border border-borderDark rounded-xl shadow-2xl py-1 z-30 text-[11px] overflow-hidden">
+                                      <button type="button" (click)="copyCommentText(r.content)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-white/5 flex items-center gap-2">
+                                        <i class="fa-regular fa-copy text-gray-400"></i><span>Sao chép nội dung</span>
+                                      </button>
+                                      <button type="button" (click)="openReportModal('comment', post().id, r.id)" class="w-full px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/10 flex items-center gap-2">
+                                        <i class="fa-regular fa-flag"></i><span>Báo cáo bình luận</span>
+                                      </button>
+                                    </div>
+                                  }
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="text-[13px] text-gray-200 leading-relaxed break-words">
+                              @if (rp.mention) {
+                                <span class="inline-block text-[11px] font-semibold text-substackOrange bg-substackOrange/10 px-1.5 py-0.5 rounded mr-1.5">{{ rp.mention }}</span>
+                              }
+                              <span class="whitespace-pre-line">{{ rp.body }}</span>
+                            </div>
+                          </div>
+                        </div>
+                      }
+
+                      @if (thread.replies.length > 2) {
+                        <button
+                          type="button"
+                          (click)="toggleExpandReplies(c.id)"
+                          class="text-xs text-substackOrange hover:underline font-semibold inline-flex items-center gap-1.5 pt-0.5"
+                        >
+                          <i class="fa-solid text-[10px]" [class]="expanded ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                          <span>
+                            {{
+                              expanded
+                                ? 'Thu gọn trả lời'
+                                : 'Xem thêm ' + (thread.replies.length - visibleReplies.length) + ' câu trả lời...'
+                            }}
+                          </span>
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
               }
             </div>
           }
         </section>
       }
     </div>
-
-    <!-- Template đệ quy cho cây bình luận -->
-    <ng-template #commentNode let-c let-depth="depth">
-      @let replies = getReplies(c.id);
-      @let expanded = isThreadExpanded(c.id);
-      @let visibleReplies = expanded ? replies : replies.slice(0, 2);
-      @let parsed = parseCommentText(c.content);
-      @let menuKey = 'cmt-' + c.id;
-
-      <div class="space-y-2.5" [class]="depth > 0 ? 'ml-4 sm:ml-6 pl-3.5 border-l-2 border-l-borderDark hover:border-l-substackOrange/60 transition' : ''">
-        <div class="bg-cardBg/90 border border-borderDark rounded-2xl p-4 space-y-2.5 hover:border-gray-600/80 transition">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <app-avatar [src]="c.author?.avatar_url" [name]="c.author?.display_name || 'Thành viên'" [handle]="c.author?.handle" sizeClass="w-7 h-7" textClass="text-[10px]" />
-              <div class="min-w-0 flex items-center gap-1.5 flex-wrap">
-                <span class="text-xs font-bold text-white truncate">{{ c.author?.display_name || 'Thành viên' }}</span>
-                @if (c.author?.handle) {
-                  <span class="text-[11px] text-gray-400 truncate">&#64;{{ c.author.handle }}</span>
-                }
-                <span class="text-[11px] text-gray-500 flex-shrink-0">• {{ formatDate(c.created_at) }}</span>
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2 text-[11px] flex-shrink-0">
-              <button
-                type="button"
-                (click)="startReply(c.id, c.author?.display_name || 'Thành viên', c.author?.handle || '')"
-                class="text-gray-400 hover:text-substackOrange font-medium px-2 py-1 rounded-lg hover:bg-white/5 transition"
-              >
-                Trả lời
-              </button>
-              <div class="relative">
-                <button type="button" (click)="toggleMenu(menuKey)" class="text-gray-400 hover:text-white px-2 py-1 rounded-lg hover:bg-white/5 transition" title="Tùy chọn">
-                  <i class="fa-solid fa-ellipsis"></i>
-                </button>
-                @if (openMenuId() === menuKey) {
-                  <div class="absolute right-0 mt-1 w-44 bg-sidebarBg border border-borderDark rounded-xl shadow-2xl py-1 z-30 text-[11px] overflow-hidden">
-                    <button type="button" (click)="copyCommentText(c.content)" class="w-full px-3.5 py-2 text-left text-gray-200 hover:bg-white/5 flex items-center gap-2">
-                      <i class="fa-regular fa-copy text-gray-400"></i><span>Sao chép nội dung</span>
-                    </button>
-                    <button type="button" (click)="openReportModal('comment', post().id, c.id)" class="w-full px-3.5 py-2 text-left text-rose-400 hover:bg-rose-500/10 flex items-center gap-2">
-                      <i class="fa-regular fa-flag"></i><span>Báo cáo bình luận</span>
-                    </button>
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
-
-          <div class="text-sm text-gray-200 leading-relaxed pl-9 break-words">
-            @if (parsed.mention) {
-              <div class="space-y-1">
-                <span class="inline-block text-xs font-semibold text-substackOrange bg-substackOrange/10 border border-substackOrange/25 px-2 py-0.5 rounded-md">{{ parsed.mention }}</span>
-                <div class="pl-3 border-l border-borderDark/80 text-gray-200 whitespace-pre-line">{{ parsed.body }}</div>
-              </div>
-            } @else {
-              <span class="whitespace-pre-line">{{ parsed.body }}</span>
-            }
-          </div>
-        </div>
-
-        @for (r of visibleReplies; track r.id) {
-          <ng-container *ngTemplateOutlet="commentNode; context: { $implicit: r, depth: depth + 1 }" />
-        }
-
-        @if (replies.length > 2) {
-          <button type="button" (click)="toggleExpandReplies(c.id)" class="ml-6 text-[11px] text-substackOrange hover:underline font-semibold">
-            {{ expanded ? 'Thu gọn trả lời' : 'Xem thêm ' + (replies.length - visibleReplies.length) + ' câu trả lời...' }}
-          </button>
-        }
-      </div>
-    </ng-template>
 
     <!-- Modal Lưu ghi chú -->
     @if (noteModalOpen() && post()) {
@@ -389,7 +510,6 @@ export class PostDetailComponent implements OnInit {
   private readonly toast = inject(ToastService);
   private readonly sanitize = inject(SanitizeService);
   private readonly views = inject(ViewsService);
-    
 
   private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
   private readonly apiBase = `${this.apiOrigin}/api`;
@@ -419,8 +539,55 @@ export class PostDetailComponent implements OnInit {
 
   comments = signal<any[]>([]);
   expandedThreads = signal<Record<string, boolean>>({});
-  replyTarget = signal<{ id: number; label: string } | null>(null);
+  replyTarget = signal<{ id: number; rootId: number; label: string } | null>(null);
   commentDraft = '';
+
+  // Gom bình luận thành đúng 2 cấp hiển thị:
+  // - Gốc (depth 0): mới nhất lên đầu
+  // - Toàn bộ trả lời trong nhánh (depth 1 phẳng): cũ nhất lên đầu
+  commentThreads = computed<CommentThread[]>(() => {
+    const all = this.comments();
+    if (!all.length) return [];
+
+    const byId = new Map<string, any>();
+    for (const c of all) byId.set(String(c.id), c);
+
+    const findRootId = (item: any): string => {
+      let cur = item;
+      const visited = new Set<string>();
+      while (cur?.parent_id != null && byId.has(String(cur.parent_id))) {
+        const key = String(cur.id);
+        if (visited.has(key)) break;
+        visited.add(key);
+        cur = byId.get(String(cur.parent_id));
+      }
+      return String(cur.id);
+    };
+
+    const roots: any[] = [];
+    const repliesMap = new Map<string, any[]>();
+
+    for (const c of all) {
+      const rootId = findRootId(c);
+      if (String(c.id) === rootId) {
+        roots.push(c);
+      } else {
+        const bucket = repliesMap.get(rootId) || [];
+        bucket.push(c);
+        repliesMap.set(rootId, bucket);
+      }
+    }
+
+    const toTime = (x: any) => new Date(x?.created_at || 0).getTime() || 0;
+    roots.sort((a, b) => toTime(b) - toTime(a) || Number(b.id) - Number(a.id));
+
+    return roots.map((root) => {
+      const replies = (repliesMap.get(String(root.id)) || []).sort(
+        (a, b) => toTime(a) - toTime(b) || Number(a.id) - Number(b.id)
+      );
+      return { root, replies };
+    });
+  });
 
   noteModalOpen = signal(false);
   noteContent = '';
@@ -502,9 +669,10 @@ export class PostDetailComponent implements OnInit {
 
   private slugify(input: string): string {
     return String(input)
+      .toLowerCase()
+      .replace(/đ/g, 'd')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
   }
@@ -733,15 +901,6 @@ export class PostDetailComponent implements OnInit {
     } catch {}
   }
 
-  getReplies(parentKey: string | number): any[] {
-    const all = this.comments();
-    const knownIds = new Set(all.map((c) => String(c.id)));
-    if (parentKey === 'root') {
-      return all.filter((c) => c.parent_id == null || !knownIds.has(String(c.parent_id)));
-    }
-    return all.filter((c) => String(c.parent_id) === String(parentKey));
-  }
-
   isThreadExpanded(commentId: string | number): boolean {
     return Boolean(this.expandedThreads()[String(commentId)]);
   }
@@ -758,10 +917,14 @@ export class PostDetailComponent implements OnInit {
     return { mention: '', body: text };
   }
 
-  startReply(commentId: number, authorName: string, handle: string): void {
-    this.replyTarget.set({ id: commentId, label: handle ? `${authorName} (@${handle})` : authorName });
+  startReply(commentId: number, authorName: string, handle: string, rootId: number): void {
+    this.replyTarget.set({
+      id: commentId,
+      rootId,
+      label: handle ? `${authorName} (@${handle})` : authorName,
+    });
     if (handle && !this.commentDraft.includes(`@${handle}`)) {
-      const prefix = `@${handle}\n  `;
+      const prefix = `@${handle} `;
       this.commentDraft = this.commentDraft ? `${prefix}${this.commentDraft.trimStart()}` : prefix;
     }
   }
@@ -780,9 +943,13 @@ export class PostDetailComponent implements OnInit {
       this.toast.show('Vui lòng nhập nội dung bình luận.', 'warning');
       return;
     }
+    const target = this.replyTarget();
     try {
-      await this.interactions.createComment(this.post().id, content, this.replyTarget()?.id ?? null);
+      await this.interactions.createComment(this.post().id, content, target?.id ?? null);
       this.commentDraft = '';
+      if (target?.rootId != null) {
+        this.expandedThreads.update((m) => ({ ...m, [String(target.rootId)]: true }));
+      }
       this.cancelReply();
       this.toast.show('Đã đăng bình luận!', 'success');
       await this.refreshComments();

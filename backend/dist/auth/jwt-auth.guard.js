@@ -122,7 +122,10 @@ let OptionalJwtAuthGuard = class OptionalJwtAuthGuard {
             return true;
         }
         const actor = verifyAccessPayload(this.jwtService, token);
-        req.user = actor || extractLegacyActorFromRequest(req) || null;
+        if (!actor) {
+            throw new common_1.UnauthorizedException('Token không hợp lệ hoặc đã hết hạn.');
+        }
+        req.user = actor;
         return true;
     }
 };

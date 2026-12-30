@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, inject, signal, viewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
@@ -31,7 +31,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             type="button"
             (click)="mobileSidebarOpen.set(!mobileSidebarOpen())"
             class="md:hidden text-gray-300 hover:text-white p-1 -ml-1"
-            [title]="'header.menu' | t:'Mở menu điều hướng'"
+            [title]="'header.menu' | t:(isEn() ? 'Open navigation menu' : 'Mở menu điều hướng')"
           >
             <i class="fa-solid fa-bars text-lg"></i>
           </button>
@@ -52,7 +52,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
               type="text"
               [(ngModel)]="searchQuery"
               name="q"
-              [placeholder]="'header.search_placeholder' | t:'Tìm kiếm bài viết, thẻ...'"
+              [placeholder]="'header.search_placeholder' | t:(isEn() ? 'Search posts, authors, tags...' : 'Tìm kiếm bài viết, thẻ...')"
               class="w-full bg-sidebarBg border border-borderDark rounded-full pl-8 pr-3 py-1.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-substackOrange transition"
             />
           </form>
@@ -66,7 +66,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
               (click)="authModalOpen.set(true)"
               class="bg-substackOrange hover:bg-substackOrangeHover text-white text-xs font-semibold px-4 py-1.5 rounded-full transition shadow"
             >
-              {{ 'header.login' | t:'Đăng nhập' }}
+              {{ 'header.login' | t:(isEn() ? 'Sign in' : 'Đăng nhập') }}
             </button>
           } @else {
             <app-notifications-dropdown />
@@ -100,27 +100,27 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                     </p>
                   </div>
                   <a routerLink="/profile" [queryParams]="{ handle: auth.currentUser()?.handle }" (click)="userMenuOpen.set(false)" class="flex items-center space-x-2 px-3 py-2 hover:bg-borderDark">
-                    <i class="fa-regular fa-user w-4"></i><span>{{ 'header.profile_page' | t:'Xem trang hồ sơ' }}</span>
+                    <i class="fa-regular fa-user w-4"></i><span>{{ 'header.profile_page' | t:(isEn() ? 'View profile' : 'Xem trang hồ sơ') }}</span>
                   </a>
                   <a routerLink="/publications" (click)="userMenuOpen.set(false)" class="flex items-center space-x-2 px-3 py-2 hover:bg-borderDark">
-                    <i class="fa-solid fa-layer-group w-4"></i><span>{{ 'nav.publications' | t:'Kênh xuất bản' }}</span>
+                    <i class="fa-solid fa-layer-group w-4"></i><span>{{ 'nav.publications' | t:(isEn() ? 'Publications' : 'Kênh xuất bản') }}</span>
                   </a>
                   @if (auth.isBloggerOrAdmin()) {
                     <a routerLink="/my-posts" (click)="userMenuOpen.set(false)" class="flex items-center space-x-2 px-3 py-2 hover:bg-borderDark">
-                      <i class="fa-regular fa-newspaper w-4"></i><span>{{ 'nav.my_posts' | t:'Bài viết của tôi' }}</span>
+                      <i class="fa-regular fa-newspaper w-4"></i><span>{{ 'nav.my_posts' | t:(isEn() ? 'My Posts' : 'Bài viết của tôi') }}</span>
                     </a>
                     <a routerLink="/my-notes" (click)="userMenuOpen.set(false)" class="flex items-center space-x-2 px-3 py-2 hover:bg-borderDark">
-                      <i class="fa-regular fa-note-sticky w-4"></i><span>{{ 'nav.my_notes' | t:'Ghi chú của tôi' }}</span>
+                      <i class="fa-regular fa-note-sticky w-4"></i><span>{{ 'nav.my_notes' | t:(isEn() ? 'My Notes' : 'Ghi chú của tôi') }}</span>
                     </a>
                   }
                   @if (auth.isAdmin()) {
                     <a routerLink="/admin/post-review" (click)="userMenuOpen.set(false)" class="flex items-center space-x-2 px-3 py-2 hover:bg-borderDark text-substackOrange font-medium">
-                      <i class="fa-solid fa-gauge-high w-4"></i><span>{{ 'header.admin_page' | t:'Trang Quản trị Admin' }}</span>
+                      <i class="fa-solid fa-gauge-high w-4"></i><span>{{ 'header.admin_page' | t:(isEn() ? 'Admin Control Panel' : 'Trang Quản trị Admin') }}</span>
                     </a>
                   }
                   <div class="border-t border-borderDark my-1"></div>
                   <button type="button" (click)="logout()" class="w-full text-left flex items-center space-x-2 px-3 py-2 hover:bg-borderDark text-red-400">
-                    <i class="fa-solid fa-arrow-right-from-bracket w-4"></i><span>{{ 'header.logout' | t:'Đăng xuất' }}</span>
+                    <i class="fa-solid fa-arrow-right-from-bracket w-4"></i><span>{{ 'header.logout' | t:(isEn() ? 'Sign out' : 'Đăng xuất') }}</span>
                   </button>
                 </div>
               }
@@ -129,7 +129,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
         </div>
       </header>
 
-      <!-- Thân trang căn giữa max-w-7xl như bản gốc -->
+      <!-- Thân trang căn giữa max-w-7xl -->
       <div class="flex flex-1 max-w-7xl mx-auto w-full">
         @if (mobileSidebarOpen()) {
           <div (click)="mobileSidebarOpen.set(false)" class="fixed inset-0 bg-black/60 z-[45] md:hidden"></div>
@@ -143,7 +143,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
           <div class="space-y-2.5">
             <div class="flex items-center justify-between md:hidden pb-2 border-b border-borderDark">
               <span class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Menu</span>
-              <button type="button" (click)="mobileSidebarOpen.set(false)" class="text-gray-400 hover:text-white p-1" [title]="'common.close' | t:'Đóng'">
+              <button type="button" (click)="mobileSidebarOpen.set(false)" class="text-gray-400 hover:text-white p-1" [title]="'common.close' | t:(isEn() ? 'Close' : 'Đóng')">
                 <i class="fa-solid fa-xmark text-base"></i>
               </button>
             </div>
@@ -158,7 +158,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                 class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                 [class]="rlaHome.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
               >
-                <i class="fa-solid fa-house w-5"></i><span>{{ 'nav.home' | t:'Trang chủ' }}</span>
+                <i class="fa-solid fa-house w-5"></i><span>{{ 'nav.home' | t:(isEn() ? 'Home' : 'Trang chủ') }}</span>
               </a>
 
               <a
@@ -169,7 +169,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                 class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                 [class]="rlaSearch.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
               >
-                <i class="fa-solid fa-magnifying-glass w-5"></i><span>{{ 'nav.explore' | t:'Khám phá & Tìm kiếm' }}</span>
+                <i class="fa-solid fa-magnifying-glass w-5"></i><span>{{ 'nav.explore' | t:(isEn() ? 'Explore & Search' : 'Khám phá & Tìm kiếm') }}</span>
               </a>
 
               <a
@@ -180,7 +180,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                 class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                 [class]="rlaPub.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
               >
-                <i class="fa-solid fa-layer-group w-5"></i><span>{{ 'nav.publications' | t:'Kênh xuất bản' }}</span>
+                <i class="fa-solid fa-layer-group w-5"></i><span>{{ 'nav.publications' | t:(isEn() ? 'Publications' : 'Kênh xuất bản') }}</span>
               </a>
 
               <a
@@ -192,7 +192,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                 class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                 [class]="rlaTag.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
               >
-                <i class="fa-solid fa-hashtag w-5"></i><span>{{ 'nav.trending_topics' | t:'Chủ đề nổi bật' }}</span>
+                <i class="fa-solid fa-hashtag w-5"></i><span>{{ 'nav.trending_topics' | t:(isEn() ? 'Trending Topics' : 'Chủ đề nổi bật') }}</span>
               </a>
 
               @if (auth.isLoggedIn()) {
@@ -205,7 +205,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                   class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                   [class]="rlaProfile.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
                 >
-                  <i class="fa-regular fa-user w-5"></i><span>{{ 'nav.profile' | t:'Hồ sơ cá nhân' }}</span>
+                  <i class="fa-regular fa-user w-5"></i><span>{{ 'nav.profile' | t:(isEn() ? 'Profile' : 'Hồ sơ cá nhân') }}</span>
                 </a>
               } @else {
                 <button
@@ -213,13 +213,13 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                   (click)="openAuthModalFromNav()"
                   class="w-full text-left flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium text-gray-400 hover:bg-borderDark hover:text-white"
                 >
-                  <i class="fa-regular fa-user w-5"></i><span>{{ 'nav.profile' | t:'Hồ sơ cá nhân' }}</span>
+                  <i class="fa-regular fa-user w-5"></i><span>{{ 'nav.profile' | t:(isEn() ? 'Profile' : 'Hồ sơ cá nhân') }}</span>
                 </button>
               }
 
               @if (auth.isBloggerOrAdmin()) {
                 <div class="pt-2 pb-0.5 px-3 text-[10px] font-semibold text-gray-500 uppercase tracking-wider">
-                  {{ 'nav.author_section' | t:'Tác giả' }}
+                  {{ 'nav.author_section' | t:(isEn() ? 'Author' : 'Tác giả') }}
                 </div>
                 <a
                   routerLink="/my-posts"
@@ -229,7 +229,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                   class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                   [class]="rlaMyPosts.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
                 >
-                  <i class="fa-regular fa-newspaper w-5"></i><span>{{ 'nav.my_posts' | t:'Bài viết của tôi' }}</span>
+                  <i class="fa-regular fa-newspaper w-5"></i><span>{{ 'nav.my_posts' | t:(isEn() ? 'My Posts' : 'Bài viết của tôi') }}</span>
                 </a>
                 <a
                   routerLink="/my-notes"
@@ -239,20 +239,20 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                   class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                   [class]="rlaMyNotes.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
                 >
-                  <i class="fa-regular fa-note-sticky w-5"></i><span>{{ 'nav.my_notes' | t:'Ghi chú của tôi' }}</span>
+                  <i class="fa-regular fa-note-sticky w-5"></i><span>{{ 'nav.my_notes' | t:(isEn() ? 'My Notes' : 'Ghi chú của tôi') }}</span>
                 </a>
               }
 
               @if (auth.isAdmin()) {
                 <div class="pt-2 pb-0.5 px-3 text-[10px] font-semibold text-substackOrange uppercase tracking-wider">
-                  {{ 'nav.admin_section' | t:'Quản trị' }}
+                  {{ 'nav.admin_section' | t:(isEn() ? 'Admin' : 'Quản trị') }}
                 </div>
                 <a
                   routerLink="/admin/post-review"
                   (click)="mobileSidebarOpen.set(false)"
                   class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium text-substackOrange hover:bg-borderDark"
                 >
-                  <i class="fa-solid fa-shield-halved w-5"></i><span>{{ 'nav.admin_panel' | t:'Bảng quản trị Admin' }}</span>
+                  <i class="fa-solid fa-shield-halved w-5"></i><span>{{ 'nav.admin_panel' | t:(isEn() ? 'Admin Control Panel' : 'Bảng quản trị Admin') }}</span>
                 </a>
               }
             </nav>
@@ -266,7 +266,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                   (click)="mobileSidebarOpen.set(false)"
                   class="w-full bg-substackOrange hover:bg-substackOrangeHover text-white font-semibold py-2 px-4 rounded-xl transition shadow-md flex items-center justify-center space-x-2 text-sm"
                 >
-                  <i class="fa-solid fa-pen"></i><span>{{ 'nav.create' | t:'Viết bài mới' }}</span>
+                  <i class="fa-solid fa-pen"></i><span>{{ 'nav.create' | t:(isEn() ? 'Create post' : 'Viết bài mới') }}</span>
                 </a>
               </div>
             }
@@ -294,7 +294,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
           [class]="bmHome.isActive ? 'text-substackOrange' : 'text-gray-400'"
         >
           <i class="fa-solid fa-house text-base"></i>
-          <span class="text-[10px] mt-1">{{ 'nav.home' | t:'Trang chủ' }}</span>
+          <span class="text-[10px] mt-1">{{ 'nav.home' | t:(isEn() ? 'Home' : 'Trang chủ') }}</span>
         </a>
 
         <a
@@ -305,7 +305,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
           [class]="bmPub.isActive ? 'text-substackOrange' : 'text-gray-400'"
         >
           <i class="fa-solid fa-layer-group text-base"></i>
-          <span class="text-[10px] mt-1">{{ 'nav.publications_short' | t:'Kênh' }}</span>
+          <span class="text-[10px] mt-1">{{ 'nav.publications_short' | t:(isEn() ? 'Pubs' : 'Kênh') }}</span>
         </a>
 
         @if (auth.isBloggerOrAdmin()) {
@@ -320,7 +320,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             <div class="w-8 h-8 rounded-full bg-substackOrange text-white flex items-center justify-center -mt-3 shadow-lg">
               <i class="fa-solid fa-plus text-sm"></i>
             </div>
-            <span class="text-[10px] mt-0.5">{{ 'nav.create' | t:'Viết bài' }}</span>
+            <span class="text-[10px] mt-0.5">{{ 'nav.create' | t:(isEn() ? 'Write' : 'Viết bài') }}</span>
           </a>
         } @else {
           <a
@@ -331,7 +331,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             [class]="bmSearch.isActive ? 'text-substackOrange' : 'text-gray-400'"
           >
             <i class="fa-solid fa-magnifying-glass text-base"></i>
-            <span class="text-[10px] mt-1">{{ 'nav.explore' | t:'Khám phá' }}</span>
+            <span class="text-[10px] mt-1">{{ 'nav.explore' | t:(isEn() ? 'Explore' : 'Khám phá') }}</span>
           </a>
         }
 
@@ -344,7 +344,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
           [class]="bmTag.isActive ? 'text-substackOrange' : 'text-gray-400'"
         >
           <i class="fa-solid fa-hashtag text-base"></i>
-          <span class="text-[10px] mt-1">{{ 'nav.tags' | t:'Chủ đề' }}</span>
+          <span class="text-[10px] mt-1">{{ 'nav.tags' | t:(isEn() ? 'Topics' : 'Chủ đề') }}</span>
         </a>
 
         @if (auth.isLoggedIn()) {
@@ -357,7 +357,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             [class]="bmProfile.isActive ? 'text-substackOrange' : 'text-gray-400'"
           >
             <i class="fa-regular fa-user text-base"></i>
-            <span class="text-[10px] mt-1">{{ 'nav.profile' | t:'Hồ sơ' }}</span>
+            <span class="text-[10px] mt-1">{{ 'nav.profile' | t:(isEn() ? 'Profile' : 'Hồ sơ') }}</span>
           </a>
         } @else {
           <button
@@ -366,7 +366,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             class="flex flex-col items-center py-1 px-2 text-gray-400"
           >
             <i class="fa-regular fa-user text-base"></i>
-            <span class="text-[10px] mt-1">{{ 'nav.profile' | t:'Hồ sơ' }}</span>
+            <span class="text-[10px] mt-1">{{ 'nav.profile' | t:(isEn() ? 'Profile' : 'Hồ sơ') }}</span>
           </button>
         }
       </nav>
@@ -381,11 +381,11 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             <div class="text-substackOrange text-3xl mb-3 inline-block bg-borderDark p-3 rounded-full">
               <i class="fa-solid fa-book-bookmark"></i>
             </div>
-            <h3 class="text-lg font-bold text-white mb-1">{{ 'layout.auth_title' | t:'Đăng nhập vào Substack' }}</h3>
+            <h3 class="text-lg font-bold text-white mb-1">{{ 'layout.auth_title' | t:(isEn() ? 'Sign in to Substack' : 'Đăng nhập vào Substack') }}</h3>
             <p class="text-xs text-gray-400 mb-5">
-              {{ 'layout.auth_subtitle' | t:'Chưa có tài khoản?' }}
+              {{ 'layout.auth_subtitle' | t:(isEn() ? "Don't have an account?" : 'Chưa có tài khoản?') }}
               <a routerLink="/register" (click)="authModalOpen.set(false)" class="text-substackOrange hover:underline font-medium">
-                {{ 'layout.auth_register_now' | t:'Đăng ký ngay' }}
+                {{ 'layout.auth_register_now' | t:(isEn() ? 'Sign up now' : 'Đăng ký ngay') }}
               </a>
             </p>
             <form (ngSubmit)="submitQuickLogin()" class="space-y-4 text-left">
@@ -394,11 +394,15 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                 <input type="email" [(ngModel)]="loginEmail" name="email" placeholder="name@example.com" class="w-full bg-darkBg border border-borderDark rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-substackOrange" />
               </div>
               <div>
-                <label class="block text-xs text-gray-400 mb-1">{{ 'common.password' | t:'Mật khẩu' }}</label>
+                <label class="block text-xs text-gray-400 mb-1">{{ 'common.password' | t:(isEn() ? 'Password' : 'Mật khẩu') }}</label>
                 <input type="password" [(ngModel)]="loginPassword" name="password" placeholder="••••••••" class="w-full bg-darkBg border border-borderDark rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-substackOrange" />
               </div>
               <button type="submit" [disabled]="loggingIn()" class="w-full bg-substackOrange hover:bg-substackOrangeHover disabled:opacity-50 text-white font-semibold py-2.5 rounded-lg transition text-sm shadow">
-                {{ loggingIn() ? 'Đang đăng nhập...' : ('layout.auth_continue' | t:'Tiếp tục đăng nhập') }}
+                {{
+                  loggingIn()
+                    ? (isEn() ? 'Signing in...' : 'Đang đăng nhập...')
+                    : ('layout.auth_continue' | t:(isEn() ? 'Continue to sign in' : 'Tiếp tục đăng nhập'))
+                }}
               </button>
             </form>
           </div>
@@ -415,6 +419,8 @@ export class MainLayoutComponent {
   private readonly router = inject(Router);
 
   private readonly userMenuWrap = viewChild<ElementRef<HTMLElement>>('userMenuWrap');
+
+  isEn = computed(() => this.i18n.currentLang().trim().toLowerCase().slice(0, 2) === 'en');
 
   mobileSidebarOpen = signal(false);
   userMenuOpen = signal(false);
@@ -449,24 +455,34 @@ export class MainLayoutComponent {
   }
 
   async submitQuickLogin(): Promise<void> {
+    const isEn = this.isEn();
     if (!this.loginEmail.trim() || !this.loginPassword.trim()) {
-      this.toast.show('Vui lòng nhập đầy đủ Email và Mật khẩu.', 'warning');
+      this.toast.show(
+        isEn ? 'Please enter both Email and Password.' : 'Vui lòng nhập đầy đủ Email và Mật khẩu.',
+        'warning'
+      );
       return;
     }
     this.loggingIn.set(true);
     try {
       const res = await this.auth.login(this.loginEmail, this.loginPassword);
       if (!res.success) {
-        this.toast.show(res.message || 'Email hoặc mật khẩu không chính xác.', 'error');
+        this.toast.show(
+          res.message || (isEn ? 'Invalid email or password.' : 'Email hoặc mật khẩu không chính xác.'),
+          'error'
+        );
         this.loginPassword = '';
         return;
       }
       this.authModalOpen.set(false);
       this.loginPassword = '';
-      this.toast.show('Đăng nhập thành công!', 'success');
+      this.toast.show(isEn ? 'Signed in successfully!' : 'Đăng nhập thành công!', 'success');
       this.notif.fetch(this.i18n.currentLang());
     } catch {
-      this.toast.show('Không kết nối được tới máy chủ.', 'error');
+      this.toast.show(
+        isEn ? 'Could not connect to the server.' : 'Không kết nối được tới máy chủ.',
+        'error'
+      );
     } finally {
       this.loggingIn.set(false);
     }
@@ -475,6 +491,6 @@ export class MainLayoutComponent {
   async logout(): Promise<void> {
     this.userMenuOpen.set(false);
     await this.auth.logout(true);
-    this.toast.show('Đã đăng xuất.', 'info');
+    this.toast.show(this.isEn() ? 'Signed out.' : 'Đã đăng xuất.', 'info');
   }
 }

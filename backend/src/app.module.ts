@@ -22,9 +22,11 @@ import { TagsModule } from './tags/tags.module';
 import { NotesModule } from './notes/notes.module';
 import { InteractionsModule } from './interactions/interactions.module';
 import { BloggerRequestsModule } from './blogger-requests/blogger-requests.module';
+import { LanguagesModule } from './languages/languages.module';
 
 @Module({
   imports: [
+
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
@@ -55,6 +57,7 @@ import { BloggerRequestsModule } from './blogger-requests/blogger-requests.modul
     NotesModule,
     InteractionsModule,
     BloggerRequestsModule,
+    LanguagesModule,
   ],
   controllers: [UsersController],
   providers: [UsersService],

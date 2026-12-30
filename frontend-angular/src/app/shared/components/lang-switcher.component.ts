@@ -14,7 +14,7 @@ import { ToastService } from '../../core/services/toast.service';
       <button
         type="button"
         (click)="toggle()"
-        (keydown.arrowDown)="$event.preventDefault(); isOpen.set(true)"
+        (keydown.arrowDown)="$event.preventDefault(); openAndSync()"
         aria-haspopup="listbox"
         [attr.aria-expanded]="isOpen()"
         class="bg-borderDark hover:bg-gray-700 text-xs text-white font-medium px-3 py-1.5 rounded-lg transition flex items-center space-x-2 border border-borderDark focus:outline-none focus:ring-1 focus:ring-substackOrange"
@@ -104,8 +104,17 @@ export class LangSwitcherComponent {
     this.isOpen.set(false);
   }
 
+  openAndSync(): void {
+    this.isOpen.set(true);
+    void this.i18n.refreshLanguages();
+  }
+
   toggle(): void {
-    this.isOpen.update((v) => !v);
+    const next = !this.isOpen();
+    this.isOpen.set(next);
+    if (next) {
+      void this.i18n.refreshLanguages();
+    }
   }
 
   async selectLanguage(code: string): Promise<void> {
@@ -126,10 +135,10 @@ export class LangSwitcherComponent {
       this.auth.setSession({ user: { ...user, preferred_language: normalized } });
       try {
         await firstValueFrom(
-  this.http.put(`${this.apiBase}/users/${encodeURIComponent(String(user.id))}`, {
-    preferred_language: normalized,
-  })
-);
+          this.http.put(`${this.apiBase}/users/${encodeURIComponent(String(user.id))}`, {
+            preferred_language: normalized,
+          })
+        );
       } catch {
         // Bỏ qua lỗi mạng khi đồng bộ preference lên server
       }

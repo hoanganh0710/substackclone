@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { PaginationComponent } from '../../shared/components/pagination.component';
 
@@ -171,6 +172,7 @@ interface LanguageRow {
 })
 export class LanguagesComponent implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly i18n = inject(I18nService);
   private readonly toast = inject(ToastService);
   private readonly apiBase = `${environment.apiOrigin.replace(/\/+$/, '')}/api`;
 
@@ -233,6 +235,7 @@ export class LanguagesComponent implements OnInit {
             : { ...l, is_default: false }
         )
       );
+      await this.i18n.refreshLanguages();
       this.toast.show(`Đã đặt "${lang.name}" làm ngôn ngữ mặc định.`, 'success');
     } catch (err: any) {
       this.toast.show(err?.error?.message || 'Không thể đặt ngôn ngữ mặc định.', 'error');
@@ -258,6 +261,7 @@ export class LanguagesComponent implements OnInit {
       this.languages.update((list) =>
         list.map((l) => (String(l.id) === String(lang.id) ? { ...l, is_active: active } : l))
       );
+      await this.i18n.refreshLanguages();
       this.toast.show(active ? `Đã bật ngôn ngữ ${lang.name}.` : `Đã tắt ngôn ngữ ${lang.name}.`, 'info');
     } catch (err: any) {
       input.checked = lang.is_active;
@@ -301,7 +305,7 @@ export class LanguagesComponent implements OnInit {
       );
       this.addModalOpen.set(false);
       this.toast.show(`Đã thêm ngôn ngữ "${name}".`, 'success');
-      await this.loadLanguages();
+      await Promise.all([this.loadLanguages(), this.i18n.refreshLanguages()]);
     } catch (err: any) {
       this.toast.show(err?.error?.message || 'Không thể thêm ngôn ngữ mới.', 'error');
     } finally {

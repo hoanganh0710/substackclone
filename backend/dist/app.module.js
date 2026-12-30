@@ -31,6 +31,7 @@ const tags_module_1 = require("./tags/tags.module");
 const notes_module_1 = require("./notes/notes.module");
 const interactions_module_1 = require("./interactions/interactions.module");
 const blogger_requests_module_1 = require("./blogger-requests/blogger-requests.module");
+const languages_module_1 = require("./languages/languages.module");
 let AppModule = class AppModule {
 };
 exports.AppModule = AppModule;
@@ -67,6 +68,7 @@ exports.AppModule = AppModule = __decorate([
             notes_module_1.NotesModule,
             interactions_module_1.InteractionsModule,
             blogger_requests_module_1.BloggerRequestsModule,
+            languages_module_1.LanguagesModule,
         ],
         controllers: [users_controller_1.UsersController],
         providers: [users_service_1.UsersService],

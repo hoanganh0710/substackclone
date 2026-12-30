@@ -10,7 +10,6 @@ import { PostsService } from '../../core/services/posts.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SanitizeService } from '../../core/services/sanitize.service';
-import { readImageFile } from '../../shared/components/image-upload.component';
 import { TranslatePipe } from '../../shared/pipes/translate.pipe';
 
 interface LocalDraft {
@@ -20,7 +19,6 @@ interface LocalDraft {
   language_id: string;
   category_slug: string;
   publication_id: string;
-  cover_image: string;
   content_html: string;
   tag_ids: number[];
   updated_at: string;
@@ -114,13 +112,13 @@ const TAG_EN_MAP: Record<string, string> = {
       <!-- Tabs -->
       <div class="flex flex-wrap items-center justify-between gap-3 bg-sidebarBg border border-borderDark rounded-2xl p-1.5 text-xs">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <button type="button" (click)="pageTab.set('write')" class="px-4 py-2 rounded-xl transition flex items-center space-x-1.5" [class]="pageTab() === 'write' ? 'bg-substackOrange text-white font-semibold' : 'text-gray-300 hover:bg-cardBg hover:text-white font-medium'">
+          <button type="button" (click)="switchPageTab('write')" class="px-4 py-2 rounded-xl transition flex items-center space-x-1.5" [class]="pageTab() === 'write' ? 'bg-substackOrange text-white font-semibold' : 'text-gray-300 hover:bg-cardBg hover:text-white font-medium'">
             <i class="fa-solid fa-pen-nib"></i><span>{{ 'editor.tab_write' | t:'Soạn thảo' }}</span>
           </button>
-          <button type="button" (click)="pageTab.set('preview')" class="px-4 py-2 rounded-xl transition flex items-center space-x-1.5" [class]="pageTab() === 'preview' ? 'bg-substackOrange text-white font-semibold' : 'text-gray-300 hover:bg-cardBg hover:text-white font-medium'">
+          <button type="button" (click)="switchPageTab('preview')" class="px-4 py-2 rounded-xl transition flex items-center space-x-1.5" [class]="pageTab() === 'preview' ? 'bg-substackOrange text-white font-semibold' : 'text-gray-300 hover:bg-cardBg hover:text-white font-medium'">
             <i class="fa-regular fa-eye"></i><span>{{ 'editor.tab_preview' | t:'Xem trước bài' }}</span>
           </button>
-          <button type="button" (click)="pageTab.set('drafts')" class="px-4 py-2 rounded-xl transition flex items-center space-x-1.5" [class]="pageTab() === 'drafts' ? 'bg-substackOrange text-white font-semibold' : 'text-gray-300 hover:bg-cardBg hover:text-white font-medium'">
+          <button type="button" (click)="switchPageTab('drafts')" class="px-4 py-2 rounded-xl transition flex items-center space-x-1.5" [class]="pageTab() === 'drafts' ? 'bg-substackOrange text-white font-semibold' : 'text-gray-300 hover:bg-cardBg hover:text-white font-medium'">
             <i class="fa-regular fa-folder-open"></i><span>{{ 'editor.tab_drafts' | t:'Bản nháp' }}</span>
             <span class="bg-darkBg border border-borderDark text-[10px] px-1.5 py-0.5 rounded-full tabular-nums">{{ localDrafts().length }}</span>
           </button>
@@ -197,34 +195,6 @@ const TAG_EN_MAP: Record<string, string> = {
             </div>
           </div>
 
-          <!-- Ảnh bìa -->
-          <div class="bg-sidebarBg p-4 rounded-2xl border border-borderDark space-y-3 text-xs">
-            <div class="flex items-center justify-between">
-              <label class="block font-bold uppercase tracking-wider text-gray-400">
-                <i class="fa-regular fa-image text-substackOrange mr-1"></i> Ảnh bìa bài viết (Cover Thumbnail)
-              </label>
-              <span class="text-[11px] text-gray-500">Hỗ trợ URL trực tiếp hoặc chọn tệp (tối đa 3MB)</span>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-2.5">
-              <input type="url" [(ngModel)]="coverImage" (ngModelChange)="coverError.set(false)" placeholder="https://..." class="flex-1 bg-darkBg border border-borderDark rounded-xl p-2.5 text-white focus:outline-none focus:border-substackOrange" />
-              <label class="bg-cardBg hover:bg-borderDark border border-borderDark text-gray-300 px-4 py-2.5 rounded-xl cursor-pointer flex items-center justify-center space-x-1.5 transition font-medium">
-                <i class="fa-solid fa-cloud-arrow-up"></i>
-                <span>Chọn tệp ảnh</span>
-                <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="onCoverFileSelected($event)" />
-              </label>
-            </div>
-
-            @if (coverImage.trim() && !coverError()) {
-              <div class="relative rounded-2xl overflow-hidden aspect-video max-h-72 border border-borderDark">
-                <img [src]="coverImage.trim()" (error)="coverError.set(true)" alt="Ảnh bìa bài viết" class="w-full h-full object-cover" />
-                <button type="button" (click)="coverImage = ''; coverError.set(false)" class="absolute top-3 right-3 bg-rose-600/80 hover:bg-rose-600 text-white p-2 rounded-xl text-xs shadow-lg transition backdrop-blur-sm">
-                  <i class="fa-solid fa-trash-can mr-1"></i> Xóa ảnh bìa
-                </button>
-              </div>
-            }
-          </div>
-
           <!-- Tags -->
           <div class="bg-sidebarBg p-4 rounded-2xl border border-borderDark space-y-2">
             <label class="block text-xs font-bold uppercase tracking-wider text-gray-400">Gắn thẻ chủ đề (chọn nhiều)</label>
@@ -240,7 +210,7 @@ const TAG_EN_MAP: Record<string, string> = {
             </div>
           </div>
 
-          <!-- Khung soạn thảo HTML -->
+          <!-- Khung soạn thảo WYSIWYG -->
           <div class="bg-sidebarBg border border-borderDark rounded-2xl overflow-hidden shadow-md">
             <div class="flex items-center justify-between border-b border-borderDark p-2 bg-cardBg/60 text-xs flex-wrap gap-2">
               <div class="flex items-center space-x-1 flex-wrap">
@@ -251,13 +221,18 @@ const TAG_EN_MAP: Record<string, string> = {
                 <button type="button" (click)="insertTag('<blockquote>', '</blockquote>')" class="p-1.5 px-2 hover:bg-borderDark rounded text-gray-300" title="Trích dẫn"><i class="fa-solid fa-quote-left"></i></button>
                 <button type="button" (click)="insertTag('<code>', '</code>')" class="p-1.5 px-2 hover:bg-borderDark rounded text-gray-300 font-mono" title="Mã code">&lt;/&gt;</button>
                 <button type="button" (click)="insertTag('<p>', '</p>')" class="p-1.5 px-2 hover:bg-borderDark rounded text-gray-300" title="Đoạn văn">P</button>
+                <span class="text-gray-600">|</span>
+                <button type="button" (click)="insertImagePrompt()" class="p-1.5 px-2.5 hover:bg-borderDark rounded text-substackOrange font-semibold flex items-center space-x-1" title="Chèn ảnh từ URL">
+                  <i class="fa-regular fa-image"></i>
+                  <span>Chèn ảnh</span>
+                </button>
               </div>
 
               <div class="flex space-x-1 bg-darkBg p-0.5 rounded-lg border border-borderDark">
-                <button type="button" (click)="editorMode.set('edit')" class="px-3 py-1 rounded-md font-medium transition" [class]="editorMode() === 'edit' ? 'bg-substackOrange text-white' : 'text-gray-400 hover:text-white'">
-                  <i class="fa-solid fa-code mr-1"></i> Soạn thảo
+                <button type="button" (click)="switchEditorMode('edit')" class="px-3 py-1 rounded-md font-medium transition" [class]="editorMode() === 'edit' ? 'bg-substackOrange text-white' : 'text-gray-400 hover:text-white'">
+                  <i class="fa-solid fa-pen mr-1"></i> Soạn thảo
                 </button>
-                <button type="button" (click)="editorMode.set('preview')" class="px-3 py-1 rounded-md font-medium transition" [class]="editorMode() === 'preview' ? 'bg-substackOrange text-white' : 'text-gray-400 hover:text-white'">
+                <button type="button" (click)="switchEditorMode('preview')" class="px-3 py-1 rounded-md font-medium transition" [class]="editorMode() === 'preview' ? 'bg-substackOrange text-white' : 'text-gray-400 hover:text-white'">
                   <i class="fa-regular fa-eye mr-1"></i> Xem trước
                 </button>
               </div>
@@ -265,23 +240,46 @@ const TAG_EN_MAP: Record<string, string> = {
 
             @if (editorMode() === 'edit') {
               <div class="p-4">
-                <textarea
-                  #contentTextarea
-                  [(ngModel)]="contentValue"
-                  (ngModelChange)="contentSignal.set($event)"
-                  rows="14"
-                  placeholder="Viết nội dung bài viết bằng HTML hoặc văn bản tại đây..."
-                  class="w-full bg-transparent border-none text-sm text-gray-200 focus:outline-none resize-y leading-relaxed font-sans"
-                ></textarea>
+                <div
+                  #editorDiv
+                  contenteditable="true"
+                  (input)="onEditorInput()"
+                  (paste)="onEditorPaste($event)"
+                  data-placeholder="Viết nội dung bài viết hoặc dán trực tiếp từ VnExpress / Kenh14 (tự giữ in đậm, chia đoạn và ảnh)..."
+                  class="w-full min-h-[340px] max-h-[680px] overflow-y-auto bg-transparent border-none text-sm text-gray-200 focus:outline-none leading-relaxed font-sans article-body
+                         empty:before:content-[attr(data-placeholder)] empty:before:text-gray-500 empty:before:pointer-events-none
+                         [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-white [&_h1]:mt-5 [&_h1]:mb-2
+                         [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-white [&_h2]:mt-4 [&_h2]:mb-2
+                         [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-white [&_h3]:mt-4 [&_h3]:mb-2
+                         [&_h4]:text-base [&_h4]:font-semibold [&_h4]:text-white [&_h4]:mt-3 [&_h4]:mb-1.5
+                         [&_p]:mb-3 [&_p]:leading-7
+                         [&_b]:text-white [&_b]:font-bold
+                         [&_strong]:text-white [&_strong]:font-bold
+                         [&_i]:italic [&_em]:italic
+                         [&_blockquote]:border-l-4 [&_blockquote]:border-substackOrange [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-300 [&_blockquote]:my-3
+                         [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6
+                         [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-3
+                         [&_table]:block [&_table]:overflow-x-auto"
+                ></div>
               </div>
             } @else {
               <div class="p-6 min-h-[300px] bg-darkBg/50 article-body">
-                @if (coverImage.trim()) {
-                  <div class="mb-4 rounded-2xl overflow-hidden aspect-video max-h-72 border border-borderDark">
-                    <img [src]="coverImage.trim()" class="w-full h-full object-cover" />
-                  </div>
-                }
-                <div [innerHTML]="previewSafeHtml()"></div>
+                <div
+                  class="text-gray-200 leading-relaxed space-y-4
+                         [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-white [&_h1]:mt-6 [&_h1]:mb-3
+                         [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-white [&_h2]:mt-5 [&_h2]:mb-2
+                         [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-white [&_h3]:mt-4 [&_h3]:mb-2
+                         [&_h4]:text-base [&_h4]:font-semibold [&_h4]:text-white [&_h4]:mt-3 [&_h4]:mb-1.5
+                         [&_p]:mb-4 [&_p]:leading-7
+                         [&_b]:text-white [&_b]:font-bold
+                         [&_strong]:text-white [&_strong]:font-bold
+                         [&_i]:italic [&_em]:italic
+                         [&_blockquote]:border-l-4 [&_blockquote]:border-substackOrange [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-300 [&_blockquote]:my-4
+                         [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6
+                         [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-4
+                         [&_table]:block [&_table]:overflow-x-auto"
+                  [innerHTML]="previewSafeHtml()"
+                ></div>
               </div>
             }
           </div>
@@ -293,7 +291,7 @@ const TAG_EN_MAP: Record<string, string> = {
         <div class="bg-sidebarBg border border-borderDark rounded-2xl p-6 sm:p-8 space-y-5 shadow-sm">
           <div class="flex items-center justify-between border-b border-borderDark pb-3 text-xs text-gray-400">
             <span class="font-semibold text-substackOrange uppercase tracking-wider">Bản xem trước bài viết</span>
-            <button type="button" (click)="pageTab.set('write')" class="text-gray-300 hover:text-white underline">Quay lại soạn thảo</button>
+            <button type="button" (click)="switchPageTab('write')" class="text-gray-300 hover:text-white underline">Quay lại soạn thảo</button>
           </div>
           <div class="space-y-4">
             <div class="space-y-2">
@@ -307,12 +305,22 @@ const TAG_EN_MAP: Record<string, string> = {
                 <span class="font-mono text-gray-500">/{{ slug.trim() || 'duong-dan-bai-viet' }}</span>
               </div>
             </div>
-            @if (coverImage.trim()) {
-              <div class="rounded-2xl overflow-hidden aspect-video max-h-80 border border-borderDark bg-darkBg">
-                <img [src]="coverImage.trim()" [alt]="title" class="w-full h-full object-cover" />
-              </div>
-            }
-            <div class="article-body" [innerHTML]="previewSafeHtml()"></div>
+            <div
+              class="article-body text-gray-200 leading-relaxed space-y-4
+                     [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:text-white [&_h1]:mt-6 [&_h1]:mb-3
+                     [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-white [&_h2]:mt-5 [&_h2]:mb-2
+                     [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-white [&_h3]:mt-4 [&_h3]:mb-2
+                     [&_h4]:text-base [&_h4]:font-semibold [&_h4]:text-white [&_h4]:mt-3 [&_h4]:mb-1.5
+                     [&_p]:mb-4 [&_p]:leading-7
+                     [&_b]:text-white [&_b]:font-bold
+                     [&_strong]:text-white [&_strong]:font-bold
+                     [&_i]:italic [&_em]:italic
+                     [&_blockquote]:border-l-4 [&_blockquote]:border-substackOrange [&_blockquote]:pl-4 [&_blockquote]:italic [&_blockquote]:text-gray-300 [&_blockquote]:my-4
+                     [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6
+                     [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-xl [&_img]:my-4
+                     [&_table]:block [&_table]:overflow-x-auto"
+              [innerHTML]="previewSafeHtml()"
+            ></div>
             @if (chosenTags().length > 0) {
               <div class="flex flex-wrap gap-2 pt-3 border-t border-borderDark">
                 @for (t of chosenTags(); track t.id) {
@@ -368,12 +376,11 @@ export class PostEditorComponent implements OnInit {
   private readonly apiOrigin = environment.apiOrigin.replace(/\/+$/, '');
   private readonly apiBase = `${this.apiOrigin}/api`;
   private readonly localDraftsKey = 'substack_editor_local_drafts_v1';
-  private readonly textareaRef = viewChild<ElementRef<HTMLTextAreaElement>>('contentTextarea');
+  private readonly editorRef = viewChild<ElementRef<HTMLDivElement>>('editorDiv');
 
   pageTab = signal<'write' | 'preview' | 'drafts'>('write');
   editorMode = signal<'edit' | 'preview'>('edit');
   saving = signal(false);
-  coverError = signal(false);
 
   editingPostId: string | null = null;
   editingPostData = signal<any>(null);
@@ -390,7 +397,6 @@ export class PostEditorComponent implements OnInit {
   selectedLanguageId = '';
   selectedCategorySlug = '';
   selectedPublicationId = '';
-  coverImage = '';
   contentValue = '';
   contentSignal = signal('');
 
@@ -400,9 +406,20 @@ export class PostEditorComponent implements OnInit {
     return { words, minutes: Math.max(1, Math.ceil(words / 200)) };
   });
 
-  previewSafeHtml = computed<SafeHtml>(() =>
-    this.sanitize.toSafeHtml(this.contentSignal().trim() || '<p>Chưa có nội dung xem trước.</p>')
-  );
+  previewSafeHtml = computed<SafeHtml>(() => {
+    const raw = this.contentSignal().trim();
+    if (!raw) return this.sanitize.toSafeHtml('<p>Chưa có nội dung xem trước.</p>');
+    const hasHtml = /<\/?[a-z][\s\S]*>/i.test(raw);
+    const prepared = hasHtml
+      ? raw
+      : `<p>${raw
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/\n{2,}/g, '</p><p>')
+          .replace(/\n/g, '<br />')}</p>`;
+    return this.sanitize.toSafeHtml(prepared);
+  });
 
   chosenTags = computed(() => {
     const chosen = new Set(this.selectedTagIds());
@@ -422,6 +439,33 @@ export class PostEditorComponent implements OnInit {
       this.loadPublications(),
     ]);
     await this.checkEditMode();
+  }
+
+  switchPageTab(tab: 'write' | 'preview' | 'drafts'): void {
+    this.pageTab.set(tab);
+    if (tab === 'write' && this.editorMode() === 'edit') {
+      this.syncContentToEditor(this.contentValue);
+    }
+  }
+
+  switchEditorMode(mode: 'edit' | 'preview'): void {
+    this.editorMode.set(mode);
+    if (mode === 'edit') {
+      this.syncContentToEditor(this.contentValue);
+    }
+  }
+
+  onEditorInput(): void {
+    const html = this.editorRef()?.nativeElement.innerHTML ?? '';
+    this.contentValue = html;
+    this.contentSignal.set(html);
+  }
+
+  private syncContentToEditor(html: string): void {
+    setTimeout(() => {
+      const el = this.editorRef()?.nativeElement;
+      if (el) el.innerHTML = html || '';
+    });
   }
 
   private async fetchListWithFallback(urls: string[]): Promise<any[]> {
@@ -476,7 +520,7 @@ export class PostEditorComponent implements OnInit {
     try {
       const json = await firstValueFrom(this.http.get<any>(`${this.apiBase}/publications`));
       const rows: any[] = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
-this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) === String(me.id)));
+      this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) === String(me.id)));
     } catch {}
   }
 
@@ -496,6 +540,7 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
       this.slug = post.slug || '';
       this.contentValue = post.content_html ?? post.content ?? '';
       this.contentSignal.set(this.contentValue);
+      this.syncContentToEditor(this.contentValue);
       if (post.language_id) this.selectedLanguageId = String(post.language_id);
       if (post.category?.slug || post.category_slug) {
         this.selectedCategorySlug = String(post.category?.slug || post.category_slug);
@@ -504,7 +549,6 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
         if (match) this.selectedCategorySlug = String(match.slug || match.id);
       }
       this.selectedPublicationId = post.publication_id ? String(post.publication_id) : '';
-      this.coverImage = post.cover_image ?? post.thumbnail_url ?? '';
       this.selectedTagIds.set(
         Array.isArray(post.tags)
           ? post.tags.map((t: any) => Number(typeof t === 'object' ? t.id : t)).filter((n: number) => Number.isInteger(n) && n > 0)
@@ -521,24 +565,13 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
     return String(text || '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/Đ/g, 'd')
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9 -]/g, '')
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-');
-  }
-
-  async onCoverFileSelected(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    try {
-      this.coverImage = await readImageFile(file, 3);
-      this.coverError.set(false);
-    } catch (err: any) {
-      this.toast.show(err?.message || 'Ảnh bìa tối đa 3MB.', 'warning');
-      input.value = '';
-    }
   }
 
   toggleTag(tagId: number, checked: boolean): void {
@@ -547,19 +580,106 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
     );
   }
 
-  insertTag(open: string, close: string): void {
-    const textarea = this.textareaRef()?.nativeElement;
-    if (!textarea) return;
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selected = this.contentValue.substring(start, end);
-    this.contentValue =
-      this.contentValue.substring(0, start) + open + selected + close + this.contentValue.substring(end);
-    this.contentSignal.set(this.contentValue);
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + open.length, end + open.length);
-    });
+  onEditorPaste(event: ClipboardEvent): void {
+    const html = event.clipboardData?.getData('text/html');
+    if (!html) return;
+
+    const cleaned = this.cleanPastedHtml(html);
+    if (!cleaned) return;
+
+    event.preventDefault();
+    document.execCommand('insertHTML', false, cleaned);
+    this.onEditorInput();
+    this.toast.show('Đã giữ nguyên định dạng và ảnh từ nội dung vừa dán.', 'success');
+  }
+
+  private cleanPastedHtml(rawHtml: string): string {
+    const doc = new DOMParser().parseFromString(rawHtml, 'text/html');
+    doc
+      .querySelectorAll('script, style, meta, link, noscript, iframe, svg')
+      .forEach((el) => el.remove());
+
+    const allowedTags = new Set([
+      'P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U',
+      'H1', 'H2', 'H3', 'H4',
+      'UL', 'OL', 'LI',
+      'BLOCKQUOTE', 'CODE', 'PRE',
+      'FIGURE', 'FIGCAPTION', 'IMG', 'A',
+    ]);
+
+    const walk = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return (node.textContent || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+      const el = node as HTMLElement;
+      const tag = el.tagName.toUpperCase();
+
+      if (tag === 'IMG') {
+        const src = el.getAttribute('data-src') || el.getAttribute('src') || '';
+        if (!src || src.startsWith('data:image/gif')) return '';
+        const alt = (el.getAttribute('alt') || 'Ảnh minh họa').replace(/"/g, '&quot;');
+        return `<img src="${src.replace(/"/g, '&quot;')}" alt="${alt}" referrerpolicy="no-referrer" loading="lazy" style="max-width:100%;height:auto;border-radius:12px;" />`;
+      }
+
+      if (tag === 'BR') return '<br />';
+
+      const inner = Array.from(el.childNodes).map(walk).join('');
+      if (!inner.trim()) return '';
+
+      if (!allowedTags.has(tag)) {
+        if (['DIV', 'SECTION', 'ARTICLE', 'HEADER'].includes(tag)) {
+          return `<p>${inner.trim()}</p>`;
+        }
+        return inner;
+      }
+
+      const lower = tag.toLowerCase();
+      if (lower === 'a') {
+        const href = el.getAttribute('href') || '';
+        return href
+          ? `<a href="${href.replace(/"/g, '&quot;')}" target="_blank" rel="noopener noreferrer">${inner}</a>`
+          : inner;
+      }
+      return `<${lower}>${inner}</${lower}>`;
+    };
+
+    return Array.from(doc.body.childNodes).map(walk).join('').trim();
+  }
+
+  insertTag(open: string, _close: string): void {
+    const el = this.editorRef()?.nativeElement;
+    if (!el) return;
+    el.focus();
+
+    if (open === '<b>') document.execCommand('bold');
+    else if (open === '<i>') document.execCommand('italic');
+    else if (open === '<h3>') document.execCommand('formatBlock', false, 'h3');
+    else if (open === '<blockquote>') document.execCommand('formatBlock', false, 'blockquote');
+    else if (open === '<p>') document.execCommand('formatBlock', false, 'p');
+    else if (open === '<code>') {
+      const sel = window.getSelection()?.toString() || 'code';
+      document.execCommand('insertHTML', false, `<code>${sel}</code>`);
+    }
+    this.onEditorInput();
+  }
+
+  insertImagePrompt(): void {
+    const url = window.prompt('Dán URL ảnh cần chèn (https://...):');
+    if (!url || !url.trim()) return;
+    const safeUrl = url.trim().replace(/"/g, '&quot;');
+    const el = this.editorRef()?.nativeElement;
+    el?.focus();
+    document.execCommand(
+      'insertHTML',
+      false,
+      `<p><img src="${safeUrl}" alt="Ảnh minh họa" referrerpolicy="no-referrer" loading="lazy" style="max-width:100%;height:auto;border-radius:12px;" /></p>`
+    );
+    this.onEditorInput();
   }
 
   private readLocalDrafts(): LocalDraft[] {
@@ -583,7 +703,6 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
       language_id: this.selectedLanguageId,
       category_slug: this.selectedCategorySlug,
       publication_id: this.selectedPublicationId,
-      cover_image: this.coverImage.trim(),
       content_html: this.contentValue.trim(),
       tag_ids: [...this.selectedTagIds()],
       updated_at: new Date().toISOString(),
@@ -600,11 +719,10 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
     if (draft.language_id) this.selectedLanguageId = draft.language_id;
     if (draft.category_slug) this.selectedCategorySlug = draft.category_slug;
     this.selectedPublicationId = draft.publication_id || '';
-    this.coverImage = draft.cover_image || '';
     this.contentValue = draft.content_html || '';
     this.contentSignal.set(this.contentValue);
     this.selectedTagIds.set(Array.isArray(draft.tag_ids) ? draft.tag_ids.map(Number).filter((n) => n > 0) : []);
-    this.pageTab.set('write');
+    this.switchPageTab('write');
     this.toast.show('Đã khôi phục bản nháp.', 'info');
   }
 
@@ -616,12 +734,12 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
 
   async savePost(newStatus: 'draft' | 'pending'): Promise<void> {
     if (!this.title.trim()) {
-      this.pageTab.set('write');
+      this.switchPageTab('write');
       this.toast.show('Vui lòng nhập tiêu đề bài viết.', 'warning');
       return;
     }
     if (!this.contentValue.trim()) {
-      this.pageTab.set('write');
+      this.switchPageTab('write');
       this.toast.show('Vui lòng nhập nội dung bài viết.', 'warning');
       return;
     }
@@ -633,7 +751,6 @@ this.publications.set(rows.filter((p: any) => !p.owner_id || String(p.owner_id) 
       title: this.title.trim(),
       slug: this.slug.trim() || this.generateSlug(this.title),
       content_html: this.contentValue.trim(),
-      cover_image: this.coverImage.trim(),
       language_id: langObj ? Number(langObj.id) : null,
       original_language: langObj ? String(langObj.code || '').toLowerCase() : null,
       category_id: catObj ? Number(catObj.id) : null,

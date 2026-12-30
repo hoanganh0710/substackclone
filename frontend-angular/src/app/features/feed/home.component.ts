@@ -17,6 +17,7 @@ import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
+import { HomeRefreshService } from '../../core/services/home-refresh.service';
 import { PostsService } from '../../core/services/posts.service';
 import { FollowsService } from '../../core/services/follows.service';
 import { InteractionsService } from '../../core/services/interactions.service';
@@ -706,6 +707,7 @@ const CATEGORY_EN_MAP: Record<string, string> = {
 export class HomeComponent implements OnInit, OnDestroy {
   readonly auth = inject(AuthService);
   readonly follows = inject(FollowsService);
+  private readonly homeRefresh = inject(HomeRefreshService);
   private readonly postsService = inject(PostsService);
   private readonly interactions = inject(InteractionsService);
   private readonly i18n = inject(I18nService);
@@ -717,6 +719,7 @@ export class HomeComponent implements OnInit, OnDestroy {
   private readonly scrollSentinel = viewChild<ElementRef<HTMLElement>>('scrollSentinel');
   private readonly pageSize = 5;
   private lastLang = '';
+  private lastRefreshCount = 0;
   private loadMoreTimer: ReturnType<typeof setTimeout> | null = null;
   private recheckTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -830,11 +833,21 @@ export class HomeComponent implements OnInit, OnDestroy {
   topThreeSuggested = computed(() => this.rankedSuggestedAuthors().slice(0, 3));
 
   constructor() {
+    this.lastRefreshCount = this.homeRefresh.count();
+
     effect(() => {
       const lang = this.i18n.currentLang();
       if (this.lastLang && lang !== this.lastLang) {
         this.lastLang = lang;
         untracked(() => this.loadFeed());
+      }
+    });
+
+    effect(() => {
+      const count = this.homeRefresh.count();
+      if (count > this.lastRefreshCount) {
+        this.lastRefreshCount = count;
+        untracked(() => this.resetAndReloadHome());
       }
     });
 
@@ -879,6 +892,20 @@ export class HomeComponent implements OnInit, OnDestroy {
     this.reportTarget.set(null);
     this.noteTargetPost.set(null);
     this.suggestedModalOpen.set(false);
+  }
+
+  private resetAndReloadHome(): void {
+    this.openMenuPostId.set(null);
+    this.expandedComments.set({});
+    this.reportTarget.set(null);
+    this.noteTargetPost.set(null);
+    this.suggestedModalOpen.set(false);
+    this.feedMode.set('for_you');
+    this.selectedCategory.set('all');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.loadCategories();
+    this.loadFeed();
+    this.loadSuggestedAuthors();
   }
 
   async loadCategories(): Promise<void> {

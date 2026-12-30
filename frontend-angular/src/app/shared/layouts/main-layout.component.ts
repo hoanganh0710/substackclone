@@ -2,6 +2,7 @@ import { Component, ElementRef, HostListener, computed, inject, signal, viewChil
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../core/services/auth.service';
+import { HomeRefreshService } from '../../core/services/home-refresh.service';
 import { I18nService } from '../../core/services/i18n.service';
 import { NotificationsService } from '../../core/services/notifications.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -36,7 +37,11 @@ import { TranslatePipe } from '../pipes/translate.pipe';
             <i class="fa-solid fa-bars text-lg"></i>
           </button>
 
-          <a routerLink="/" class="text-substackOrange text-2xl font-bold flex items-center space-x-2">
+          <a
+            routerLink="/"
+            (click)="onHomeClick($event)"
+            class="text-substackOrange text-2xl font-bold flex items-center space-x-2"
+          >
             <i class="fa-solid fa-book-bookmark"></i>
             <span class="text-white text-base tracking-tight font-extrabold hidden sm:inline">Substack</span>
           </a>
@@ -154,7 +159,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
                 routerLinkActive
                 #rlaHome="routerLinkActive"
                 [routerLinkActiveOptions]="{ exact: true }"
-                (click)="mobileSidebarOpen.set(false)"
+                (click)="onHomeClick($event)"
                 class="flex items-center space-x-3 px-3 py-2 rounded-lg transition font-medium"
                 [class]="rlaHome.isActive ? 'bg-borderDark text-white' : 'text-gray-400 hover:bg-borderDark hover:text-white'"
               >
@@ -290,6 +295,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
           routerLinkActive
           #bmHome="routerLinkActive"
           [routerLinkActiveOptions]="{ exact: true }"
+          (click)="onHomeClick($event)"
           class="flex flex-col items-center py-1 px-2"
           [class]="bmHome.isActive ? 'text-substackOrange' : 'text-gray-400'"
         >
@@ -413,6 +419,7 @@ import { TranslatePipe } from '../pipes/translate.pipe';
 })
 export class MainLayoutComponent {
   readonly auth = inject(AuthService);
+  private readonly homeRefresh = inject(HomeRefreshService);
   private readonly i18n = inject(I18nService);
   private readonly notif = inject(NotificationsService);
   private readonly toast = inject(ToastService);
@@ -443,6 +450,28 @@ export class MainLayoutComponent {
   onEscape(): void {
     this.userMenuOpen.set(false);
     this.authModalOpen.set(false);
+  }
+
+  onHomeClick(event: MouseEvent): void {
+    // Giữ nguyên hành vi mặc định khi Ctrl/Cmd/Shift/chuột giữa để mở tab mới
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+
+    this.mobileSidebarOpen.set(false);
+    this.userMenuOpen.set(false);
+
+    const cleanPath = this.router.url.split('?')[0].split('#')[0];
+    const isHome = cleanPath === '/' || cleanPath === '';
+
+    if (isHome) {
+      event.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      this.homeRefresh.trigger();
+      if (this.auth.isLoggedIn()) {
+        this.notif.fetch(this.i18n.currentLang());
+      }
+    }
   }
 
   openAuthModalFromNav(): void {

@@ -1,6 +1,7 @@
 # --- Dependencies ---
 /backend/node_modules/
 /frontend/node_modules/
+node_modules
 
 # --- Next.js Build Output & Cache ---
 /backend/.next/
